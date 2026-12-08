@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Orange County Fair · Walgreens ticket outlets · EMC Tickets</title>
+<link rel="icon" href="https://emctickets.com/emc-site/icons/favicon-32x32.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+  :root { --red:#d7262e; --ink:#1d1d1f; --cream:#fbf7ef; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--cream); border-bottom:3px solid var(--red); }
+  header img { height:34px; }
+  header h1 { margin:0; font-size:17px; line-height:1.2; }
+  header p { margin:2px 0 0; font-size:13px; color:#555; }
+  .count { margin-left:auto; text-align:right; }
+  .count b { display:block; font-size:28px; line-height:1; color:var(--red); }
+  .count span { font-size:12px; color:#555; }
+  main { flex:1; display:flex; min-height:0; }
+  #map { flex:1; }
+  aside { width:300px; display:flex; flex-direction:column; border-left:1px solid #ddd; background:#fff; }
+  aside input { margin:10px; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font:inherit; }
+  aside ul { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
+  aside li { padding:8px 12px; border-top:1px solid #eee; cursor:pointer; font-size:13px; }
+  aside li:hover, aside li:focus { background:#fdf0f0; outline:none; }
+  aside li small { color:#666; }
+  footer { padding:6px 16px; font-size:12px; color:#555; background:var(--cream); border-top:1px solid #e5dfd2; }
+  footer a { color:var(--red); }
+  .maplibregl-popup-content { font:13px/1.4 system-ui,sans-serif; }
+  .fairpin { width:34px; height:34px; border-radius:50%; background:var(--red); border:3px solid #fff; box-shadow:0 1px 6px rgba(0,0,0,.4); color:#fff; font:700 16px/28px system-ui; text-align:center; }
+  @media (max-width:700px) { aside { display:none; } header img { height:26px; } .count b { font-size:22px; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="https://emctickets.com/emc-site/img/emc-logo-on-light.png" alt="EMC Tickets">
+  <div>
+    <h1>Orange County Fair</h1>
+    <p>Walgreens stores within 50 miles that could sell advance tickets</p>
+  </div>
+  <div class="count"><b id="n"></b><span>stores</span></div>
+</header>
+<main>
+  <div id="map" role="application" aria-label="Map of Walgreens stores near Orange County Fair"></div>
+  <aside>
+    <label for="q" style="position:absolute;left:-9999px">Search stores by town or zip</label>
+    <input id="q" type="search" placeholder="Search town or zip">
+    <ul id="list"></ul>
+  </aside>
+</main>
+<footer>Prepared by <a href="https://emctickets.com/retail-partners/" target="_blank" rel="noopener">EMC Tickets</a> · Store list current as of December 2026 · Final store participation set at program launch</footer>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+const FAIR = {"name": "Orange County Fair", "lat": 41.44795, "lon": -74.39717, "address": "239 Wisner Ave, Middletown, NY 10940"};   // {name, lat, lon, address}
+const STORES = [["19693","96 DOLSON AVE","MIDDLETOWN","NY","10940",41.4321,-74.42257,1.7],["19578","89 BROOKSIDE AVE","CHESTER","NY","10918",41.35788,-74.2848,8.5],["12631","2084 STATE ROUTE 208","MONTGOMERY","NY","12549",41.51518,-74.20773,10.9],["17494","2460 STATE ROUTE 52","PINE BUSH","NY","12566",41.60677,-74.29631,12.2],["18225","475 ROUTE 17M STE 3","MONROE","NY","10950",41.31922,-74.17695,14.5],["19500","76 PIKE ST","PORT JERVIS","NY","12771",41.37319,-74.69562,16.3],["10914","82 N PLANK RD","NEWBURGH","NY","12550",41.52593,-74.03345,19.6],["19020","359 STATE ROUTE 23","SUSSEX","NJ","07461",41.19663,-74.5924,20.1],["17736","381 BROADWAY","MONTICELLO","NY","12701",41.65345,-74.68113,20.4],["11507","1502 UNION VALLEY RD","WEST MILFORD","NJ","07480",41.13092,-74.36801,22.0],["19871","100 W HARFORD ST","MILFORD","PA","18337",41.3221,-74.80365,22.8],["17667","188 MAIN ST","HIGHLAND FALLS","NY","10928",41.36539,-73.96609,23.1],["15488","245 STATE RT 23","FRANKLIN","NJ","07416",41.11604,-74.581,24.8],["17317","236 MAIN ST","NEW PALTZ","NY","12561",41.74404,-74.07344,26.4],["10446","135 S LIBERTY DR # 137","STONY POINT","NY","10980",41.21901,-73.98635,26.5],["12158","1575 ROUTE 9","WAPPINGERS FALLS","NY","12590",41.59601,-73.9108,27.2],["12760","1201 MAIN ST","PEEKSKILL","NY","10566",41.29183,-73.91522,27.2],["7932","2024 SOUTH RD","POUGHKEEPSIE","NY","12601",41.62821,-73.91627,27.8],["17676","3732 US HIGHWAY ROUTE 9W","HIGHLAND","NY","12528",41.68523,-73.96132,27.9],["19811","1934 STATE ROUTE 52","LIBERTY","NY","12754",41.78448,-74.72205,28.7],["10745","563 N FRANKLIN TPKE","RAMSEY","NJ","07446",41.07586,-74.13839,29.0],["13468","31 CAVALRY DR","NEW CITY","NY","10956",41.15383,-73.98666,29.4],["13726","208 E ROUTE 59","SPRING VALLEY","NY","10977",41.10921,-74.04501,29.7],["13704","25 N SPRUCE ST","RAMSEY","NJ","07446",41.0589,-74.14054,30.0],["11155","409 RAMAPO VALLEY RD","OAKLAND","NJ","07436",41.02668,-74.23949,30.2],["19061","3852 MAIN ST","STONE RIDGE","NY","12484",41.84393,-74.14942,30.2],["19207","1483 STATE RT 23 STE 12","KINNELON","NJ","07405",41.00286,-74.35722,30.8],["21443","3320 CROMPOND RD","YORKTOWN HEIGHTS","NY","10598",41.29225,-73.8293,31.3],["10439","126 WATER ST","NEWTON","NJ","07860",41.06555,-74.7468,32.1],["2141","655 WYCKOFF AVE","WYCKOFF","NJ","07481",41.01231,-74.17238,32.3],["12633","827 DUTCHESS TPKE","POUGHKEEPSIE","NY","12603",41.70277,-73.87127,32.4],["11961","704 FREEDOM PLAINS RD STE A1","POUGHKEEPSIE","NY","12603",41.66992,-73.83986,32.6],["2883","72 CRESCENT AVE","WALDWICK","NJ","07463",41.0124,-74.13946,32.9],["13707","519 CEDAR HILL AVE","WYCKOFF","NJ","07481",40.98624,-74.16848,34.0],["12871","78 CROTON AVE","OSSINING","NY","10562",41.16516,-73.85792,34.1],["19444","667 ROUTE 739","HAWLEY","PA","18428",41.34945,-75.04881,34.5],["13611","16 ROUTE 59","NYACK","NY","10960",41.09245,-73.92876,34.6],["17731","199 E RIDGEWOOD AVE","RIDGEWOOD","NJ","07450",40.97904,-74.11515,35.6],["1875","383 WASHINGTON AVE","HILLSDALE","NJ","07642",41.00161,-74.04104,36.0],["19467","1460 STATE ROUTE 23","WAYNE","NJ","07470",40.93223,-74.26881,36.3],["15000","153 MAIN ST","LINCOLN PARK","NJ","07035",40.92287,-74.3092,36.6],["18306","325 LAFAYETTE AVE","HAWTHORNE","NJ","07506",40.94955,-74.15522,36.7],["13083","447 BELMONT AVE","HALEDON","NJ","07508",40.93828,-74.18501,36.9],["13719","321 VALLEY RD","WAYNE","NJ","07470",40.92394,-74.23459,37.2],["13721","600 MYRTLE AVE","BOONTON","NJ","07005",40.90845,-74.39557,37.3],["19523","654 WESTWOOD AVE","RIVER VALE","NJ","07675",40.9949,-74.00673,37.3],["4361","17-77 RIVER RD","FAIR LAWN","NJ","07410",40.94063,-74.14286,37.5],["2758","162 WILDEY ST","TARRYTOWN","NY","10591",41.08013,-73.86459,37.6],["12792","350 PREAKNESS AVE","PATERSON","NJ","07502",40.92177,-74.19402,37.9],["16064","81 ROUTE 303","TAPPAN","NY","10983",41.0187,-73.94265,37.9],["17742","47 HOPATCHUNG RD","HOPATCONG","NJ","07843",40.9342,-74.66125,38.1],["15212","411 KING ST","CHAPPAQUA","NY","10514",41.15986,-73.76552,38.4],["19878","350 N MAIN ST","WHARTON","NJ","07885",40.9095,-74.57981,38.4],["11358","22 W MAIN ST","DENVILLE","NJ","07834",40.89279,-74.47911,38.6],["5005","639 E 18TH ST","PATERSON","NJ","07501",40.91832,-74.15559,38.7],["9335","260 US HIGHWAY 46","ROCKAWAY","NJ","07866",40.89131,-74.51532,38.9],["19723","325 KINDERKAMACK RD","ORADELL","NJ","07649",40.95665,-74.03286,38.9],["2077","316 BROADWAY","KINGSTON","NY","12401",41.92559,-73.99176,39.1],["10464","35 KENSICO RD","THORNWOOD","NY","10594",41.12372,-73.77929,39.1],["6161","100 BROADWAY UNIT 15","ELMWOOD PARK","NJ","07407",40.91926,-74.12463,39.2],["10379","100 E MCFARLAN ST","DOVER","NJ","07801",40.88816,-74.5532,39.5],["13863","228 BROWERTOWN RD","WOODLAND PARK","NJ","07424",40.88466,-74.20688,40.2],["13466","200 BALDWIN RD STE 200","PARSIPPANY","NJ","07054",40.86501,-74.39475,40.3],["11291","11 ASHFORD AVE","DOBBS FERRY","NY","10522",41.01568,-73.86835,40.6],["4092","593 MARKET ST","ELMWOOD PARK","NJ","07407",40.89787,-74.10432,40.9],["11804","241 N WASHINGTON AVE","BERGENFIELD","NJ","07621",40.9352,-73.99501,41.1],["9934","1131 US HIGHWAY 46","LEDGEWOOD","NJ","07852",40.88015,-74.65196,41.4],["7794","601 PASSAIC AVE","WEST CALDWELL","NJ","07006",40.85193,-74.29476,41.5],["6382","1138 MAIN AVE","CLIFTON","NJ","07011",40.87531,-74.13947,41.8],["19995","45 OUTWATER LN STE 3","GARFIELD","NJ","07026",40.88055,-74.117,41.8],["5332","101 PRESIDENT ST","PASSAIC","NJ","07055",40.87336,-74.12259,42.2],["6650","201 PLAZA RD","KINGSTON","NY","12401",41.98754,-74.01027,42.3],["7311","406 S WASHINGTON AVE","BERGENFIELD","NJ","07621",40.91406,-73.99758,42.3],["4162","835 VAN HOUTEN AVE","CLIFTON","NJ","07013",40.86203,-74.15514,42.4],["2968","20 ARNOT ST","LODI","NJ","07644",40.87684,-74.08734,42.6],["19184","116 BROADWAY # 130","PASSAIC","NJ","07055",40.85894,-74.13039,43.0],["2122","1230 NEPPERHAN AVE","YONKERS","NY","10703",40.96484,-73.87236,43.1],["2695","1400 TEANECK RD","TEANECK","NJ","07666",40.89962,-73.99999,43.2],["15608","520 CEDAR LN","TEANECK","NJ","07666",40.88975,-74.02417,43.2],["13711","20 W HUDSON AVE","ENGLEWOOD","NJ","07631",40.91026,-73.96923,43.3],["13701","342 CLAREMONT AVE","VERONA","NJ","07044",40.83048,-74.24234,43.4],["11357","550 ALLWOOD RD","CLIFTON","NJ","07012",40.84416,-74.16096,43.5],["2470","45 EISENHOWER PKWY","ROSELAND","NJ","07068",40.81769,-74.3303,43.7],["19733","151 BOULEVARD","HASBROUCK HEIGHTS","NJ","07604",40.8595,-74.08075,43.9],["6862","637 HOBOKEN RD","CARLSTADT","NJ","07072",40.84018,-74.10033,44.7],["11509","6 MCLEAN AVE","YONKERS","NY","10705",40.91987,-73.89527,44.9],["9866","370 WHITE PLAINS RD","EASTCHESTER","NY","10709",40.95315,-73.8153,45.6],["12563","176 COLUMBIA TPKE","FLORHAM PARK","NJ","07932",40.7885,-74.39233,45.6],["10438","203 SOUTH ST","MORRISTOWN","NJ","07960",40.78875,-74.47224,45.7],["19931","208 PARK AVE","RUTHERFORD","NJ","07070",40.82031,-74.10604,45.9],["13718","345 FRANKLIN AVE","BELLEVILLE","NJ","07109",40.80093,-74.17001,46.2],["9972","1046 YONKERS AVE","YONKERS","NY","10704",40.914,-73.8585,46.3],["18389","441 VALLEY BROOK AVE","LYNDHURST","NJ","07071",40.81121,-74.12301,46.3],["1881","17 BELLEVILLE AVE","BLOOMFIELD","NJ","07003",40.79661,-74.17969,46.4],["17604","541 W 235TH ST","BRONX","NY","10463",40.88555,-73.90909,46.4],["16521","1 AMERICAN DREAM WAY SUITE A114","EAST RUTHERFORD","NJ","07073",40.8171,-74.08502,46.5],["1879","2151 LEMOINE AVE FORT 5","FORT LEE","NJ","07024",40.85651,-73.96687,46.6],["12079","597 WASHINGTON AVE","BELLEVILLE","NJ","07109",40.80075,-74.14686,46.6],["1013","5564 BROADWAY","BRONX","NY","10463",40.87859,-73.90494,46.9],["19964","77-105 BLOOMFIELD AVE","BLOOMFIELD","NJ","07003",40.7808,-74.19038,47.3],["16402","175 WASHINGTON AVE","BELLEVILLE","NJ","07109",40.78732,-74.15299,47.4],["17665","3480 JEROME AVE","BRONX","NY","10467",40.88229,-73.88163,47.4],["13610","122 MAIN ST","MADISON","NJ","07940",40.75733,-74.41256,47.7],["2831","475 RIDGE RD","NORTH ARLINGTON","NJ","07031",40.78626,-74.12622,47.8],["18071","729 ANDERSON AVE","CLIFFSIDE PARK","NJ","07010",40.82967,-73.98603,47.8],["3292","240 CENTRAL AVE","ORANGE","NJ","07050",40.76566,-74.2318,47.9],["11164","46A DANBURY RD","RIDGEFIELD","CT","06877",41.29051,-73.49677,47.9],["18215","49 W FORDHAM RD","BRONX","NY","10468",40.86278,-73.90316,47.9],["6162","508 MAIN ST","EAST ORANGE","NJ","07018",40.76586,-74.21677,48.1],["19410","11 W MAIN ST","CHESTER","NJ","07930",40.78413,-74.69745,48.5],["12406","9255 KENNEDY BLVD","NORTH BERGEN","NJ","07047",40.80993,-74.00206,48.6],["7627","3575 BOSTON RD","BRONX","NY","10469",40.87859,-73.84402,48.7],["17489","6 SIMMONS PLZ","SAUGERTIES","NY","12477",42.06655,-73.94559,48.7],["9249","1982 STATE ROUTE 57","HACKETTSTOWN","NJ","07840",40.82312,-74.83477,48.8],["15594","465 KEARNY AVE","KEARNY","NJ","07032",40.76687,-74.14721,48.8],["15104","1333 BOSTON POST RD","LARCHMONT","NY","10538",40.9355,-73.74743,48.9],["18988","2750 BOSTON RD","BRONX","NY","10469",40.8664,-73.86109,48.9],["19670","139 S ORANGE AVE","SOUTH ORANGE","NJ","07079",40.74729,-74.26268,48.9],["19889","32 E 170TH ST","BRONX","NY","10452",40.83994,-73.9171,48.9],["7485","107 N MAIN ST","PORT CHESTER","NY","10573",41.00194,-73.66219,49.1],["3523","75 MAIN ST # 83","DANBURY","CT","06810",41.39041,-73.44786,49.3],["17499","691 CO-OP CITY BOULEVARD UNIT L","BRONX","NY","10475",40.87968,-73.8248,49.3],["5343","6012 KENNEDY BLVD W","WEST NEW YORK","NJ","07093",40.7917,-74.02182,49.4],["3146","561579 IRVINGTON AVE","NEWARK","NJ","07106",40.74177,-74.23045,49.6],["12309","2504 EASTCHESTER RD","BRONX","NY","10469",40.86295,-73.84335,49.6],["11267","244 E 161ST ST","BRONX","NY","10451",40.82583,-73.91942,49.7],["11774","7401 RIVER RD","NORTH BERGEN TOWNSHIP","NJ","07047",40.7935,-73.9976,49.8],["18372","5706 BERGENLINE AVE","WEST NEW YORK","NJ","07093",40.78704,-74.0176,49.8],["11620","1203 HIGH RIDGE RD","STAMFORD","CT","06905",41.11015,-73.54689,49.9]]; // [[store#, address, city, state, zip, lat, lon, miles], ...] sorted by miles
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const title = s => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+// 50-mile ring as a 96-point polygon
+const ring = Array.from({ length: 97 }, (_, i) => {
+  const a = i / 96 * 2 * Math.PI, dLat = 50 / 69.05 * Math.cos(a);
+  return [FAIR.lon + 50 / (69.17 * Math.cos(FAIR.lat * Math.PI / 180)) * Math.sin(a), FAIR.lat + dLat];
+});
+const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+const map = new maplibregl.Map({
+  container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
+  bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+  fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true }
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+map.addControl(new maplibregl.FullscreenControl());
+const popup = s => `<b>Walgreens #${esc(s[0])}</b><br>${esc(title(s[1]))}<br>${esc(title(s[2]))}, ${esc(s[3])} ${esc(s[4])}<br><small>${s[7]} miles from the fair</small>`;
+map.on('load', () => {
+  map.addSource('ring', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } } });
+  map.addLayer({ id: 'ring-fill', type: 'fill', source: 'ring', paint: { 'fill-color': '#d7262e', 'fill-opacity': .05 } });
+  map.addLayer({ id: 'ring-line', type: 'line', source: 'ring', paint: { 'line-color': '#d7262e', 'line-width': 1.5, 'line-dasharray': [3, 3] } });
+  map.addSource('stores', { type: 'geojson', data: { type: 'FeatureCollection', features: STORES.map((s, i) => ({ type: 'Feature', id: i, properties: { i }, geometry: { type: 'Point', coordinates: [s[6], s[5]] } })) } });
+  map.addLayer({ id: 'stores', type: 'circle', source: 'stores', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 12, 8], 'circle-color': '#d7262e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
+  map.on('click', 'stores', e => { const s = STORES[e.features[0].properties.i]; new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map); });
+  map.on('mouseenter', 'stores', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'stores', () => map.getCanvas().style.cursor = '');
+});
+const pin = document.createElement('div'); pin.className = 'fairpin'; pin.textContent = '★'; pin.title = FAIR.name;
+new maplibregl.Marker({ element: pin }).setLngLat([FAIR.lon, FAIR.lat])
+  .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<b>${esc(FAIR.name)}</b><br>${esc(FAIR.address)}`)).addTo(map);
+document.getElementById('n').textContent = STORES.length;
+const list = document.getElementById('list');
+function render(q) {
+  q = q.trim().toLowerCase();
+  list.innerHTML = '';
+  STORES.forEach(s => {
+    if (q && !(s[2].toLowerCase().includes(q) || s[4].startsWith(q) || s[1].toLowerCase().includes(q))) return;
+    const li = document.createElement('li');
+    li.tabIndex = 0;
+    li.innerHTML = `${esc(title(s[1]))}<br><small>${esc(title(s[2]))}, ${esc(s[3])} · ${s[7]} mi</small>`;
+    li.onclick = li.onkeydown = e => {
+      if (e.type !== 'click' && e.key !== 'Enter') return;
+      map.flyTo({ center: [s[6], s[5]], zoom: 14 });
+      new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map);
+    };
+    list.appendChild(li);
+  });
+}
+document.getElementById('q').oninput = e => render(e.target.value);
+render('');
+</script>
+</body>
+</html>

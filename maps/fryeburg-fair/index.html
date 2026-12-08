@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Fryeburg Fair · Walgreens ticket outlets · EMC Tickets</title>
+<link rel="icon" href="https://emctickets.com/emc-site/icons/favicon-32x32.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+  :root { --red:#d7262e; --ink:#1d1d1f; --cream:#fbf7ef; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--cream); border-bottom:3px solid var(--red); }
+  header img { height:34px; }
+  header h1 { margin:0; font-size:17px; line-height:1.2; }
+  header p { margin:2px 0 0; font-size:13px; color:#555; }
+  .count { margin-left:auto; text-align:right; }
+  .count b { display:block; font-size:28px; line-height:1; color:var(--red); }
+  .count span { font-size:12px; color:#555; }
+  main { flex:1; display:flex; min-height:0; }
+  #map { flex:1; }
+  aside { width:300px; display:flex; flex-direction:column; border-left:1px solid #ddd; background:#fff; }
+  aside input { margin:10px; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font:inherit; }
+  aside ul { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
+  aside li { padding:8px 12px; border-top:1px solid #eee; cursor:pointer; font-size:13px; }
+  aside li:hover, aside li:focus { background:#fdf0f0; outline:none; }
+  aside li small { color:#666; }
+  footer { padding:6px 16px; font-size:12px; color:#555; background:var(--cream); border-top:1px solid #e5dfd2; }
+  footer a { color:var(--red); }
+  .maplibregl-popup-content { font:13px/1.4 system-ui,sans-serif; }
+  .fairpin { width:34px; height:34px; border-radius:50%; background:var(--red); border:3px solid #fff; box-shadow:0 1px 6px rgba(0,0,0,.4); color:#fff; font:700 16px/28px system-ui; text-align:center; }
+  @media (max-width:700px) { aside { display:none; } header img { height:26px; } .count b { font-size:22px; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="https://emctickets.com/emc-site/img/emc-logo-on-light.png" alt="EMC Tickets">
+  <div>
+    <h1>Fryeburg Fair</h1>
+    <p>Walgreens stores within 50 miles that could sell advance tickets</p>
+  </div>
+  <div class="count"><b id="n"></b><span>stores</span></div>
+</header>
+<main>
+  <div id="map" role="application" aria-label="Map of Walgreens stores near Fryeburg Fair"></div>
+  <aside>
+    <label for="q" style="position:absolute;left:-9999px">Search stores by town or zip</label>
+    <input id="q" type="search" placeholder="Search town or zip">
+    <ul id="list"></ul>
+  </aside>
+</main>
+<footer>Prepared by <a href="https://emctickets.com/retail-partners/" target="_blank" rel="noopener">EMC Tickets</a> · Store list current as of December 2026 · Final store participation set at program launch</footer>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+const FAIR = {"name": "Fryeburg Fair", "lat": 44.03348, "lon": -70.96737, "address": "1154 Main St, Fryeburg, ME 04037"};   // {name, lat, lon, address}
+const STORES = [["18403","119 BRIDGTON RD","FRYEBURG","ME","04037",44.0205,-70.96038,1.0],["10609","1498 WHITE MOUNTAIN HWY","NORTH CONWAY","NH","03860",44.01613,-71.11411,7.4],["17364","19 PORTLAND RD","BRIDGTON","ME","04009",44.05245,-70.70144,13.3],["19251","151 MAPLE ST","CORNISH","ME","04020",43.8052,-70.81409,17.5],["19902","665 ROOSEVELT TRL","NAPLES","ME","04055",43.96972,-70.59352,19.1],["19912","910 ROUTE 16","OSSIPEE","NH","03864",43.70331,-71.11062,23.9],["11416","53 PARIS ST","NORWAY","ME","04268",44.21242,-70.52967,25.0],["19575","28 MAYVILLE RD","BETHEL","ME","04217",44.41237,-70.79553,27.5],["10428","741 ROOSEVELT TRL","WINDHAM","ME","04062",43.83423,-70.43819,29.7],["17450","226 PARKER FARM RD","BUXTON","ME","04093",43.67901,-70.58848,30.9],["17583","173 PLEASANT ST","BERLIN","NH","03570",44.47023,-71.18149,32.0],["19789","62 W GRAY RD","GRAY","ME","04039",43.88242,-70.34267,32.8],["18268","50 S MAIN ST","WOLFEBORO","NH","03894",43.58509,-71.21649,33.4],["19162","698 MINOT AVE","AUBURN","ME","04210",44.08191,-70.25604,35.5],["19692","120 MAIN ST","GORHAM","ME","04038",43.68128,-70.43809,35.9],["19802","430 SABATTUS ST","LEWISTON","ME","04240",44.10119,-70.1945,38.7],["19078","465 MAIN ST","WESTBROOK","ME","04092",43.68146,-70.34998,39.2],["17159","7 PORTLAND ST","RUMFORD","ME","04276",44.54749,-70.54631,41.2],["12400","868 MAIN ST","SANFORD","ME","04073",43.44149,-70.77843,42.0],["19423","478 ROUTE 1","YARMOUTH","ME","04096",43.79924,-70.18789,42.0],["12325","616 FOREST AVE","PORTLAND","ME","04101",43.67021,-70.2837,42.3],["19461","33 DEPOT RD","FALMOUTH","ME","04105",43.72104,-70.23075,42.6],["18299","600 US ROUTE 1","SCARBOROUGH","ME","04074",43.57062,-70.38778,43.1],["10409","45 COURT ST","LACONIA","NH","03246",43.525,-71.46956,43.2],["11886","127 MARGINAL WAY STE 3","PORTLAND","ME","04101",43.66285,-70.26361,43.4],["19821","713 CONGRESS ST","PORTLAND","ME","04102",43.65308,-70.26908,43.6],["17167","177 MAIN ST","LANCASTER","NH","03584",44.4938,-71.57227,43.7],["19464","290 CONGRESS ST","PORTLAND","ME","04101",43.66177,-70.25275,43.9],["10988","233 US ROUTE 1","SCARBOROUGH","ME","04074",43.59023,-70.33446,44.0],["19908","575 LISBON ST","LISBON FALLS","ME","04252",44.00317,-70.06961,44.7],["18004","461 MAIN ST","SACO","ME","04072",43.50551,-70.4384,45.0],["10410","274 DELLS RD","LITTLETON","NH","03561",44.3091,-71.79697,45.3],["18409","335 ALFRED ST","BIDDEFORD","ME","04005",43.48374,-70.46943,45.4],["18119","15 SACO AVE","OLD ORCHARD BEACH","ME","04064",43.51579,-70.37904,46.3],["18414","81 MAIN ST","LIVERMORE FALLS","ME","04254",44.4754,-70.19169,49.0],["18431","37 PORTLAND RD","KENNEBUNK","ME","04043",43.3932,-70.53295,49.3],["10887","4 SANBORN RD","TILTON","NH","03276",43.45646,-71.56536,49.8],["19188","77 MALLETT DR","TOPSHAM","ME","04086",43.93759,-69.97362,49.8]]; // [[store#, address, city, state, zip, lat, lon, miles], ...] sorted by miles
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const title = s => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+// 50-mile ring as a 96-point polygon
+const ring = Array.from({ length: 97 }, (_, i) => {
+  const a = i / 96 * 2 * Math.PI, dLat = 50 / 69.05 * Math.cos(a);
+  return [FAIR.lon + 50 / (69.17 * Math.cos(FAIR.lat * Math.PI / 180)) * Math.sin(a), FAIR.lat + dLat];
+});
+const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+const map = new maplibregl.Map({
+  container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
+  bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+  fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true }
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+map.addControl(new maplibregl.FullscreenControl());
+const popup = s => `<b>Walgreens #${esc(s[0])}</b><br>${esc(title(s[1]))}<br>${esc(title(s[2]))}, ${esc(s[3])} ${esc(s[4])}<br><small>${s[7]} miles from the fair</small>`;
+map.on('load', () => {
+  map.addSource('ring', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } } });
+  map.addLayer({ id: 'ring-fill', type: 'fill', source: 'ring', paint: { 'fill-color': '#d7262e', 'fill-opacity': .05 } });
+  map.addLayer({ id: 'ring-line', type: 'line', source: 'ring', paint: { 'line-color': '#d7262e', 'line-width': 1.5, 'line-dasharray': [3, 3] } });
+  map.addSource('stores', { type: 'geojson', data: { type: 'FeatureCollection', features: STORES.map((s, i) => ({ type: 'Feature', id: i, properties: { i }, geometry: { type: 'Point', coordinates: [s[6], s[5]] } })) } });
+  map.addLayer({ id: 'stores', type: 'circle', source: 'stores', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 12, 8], 'circle-color': '#d7262e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
+  map.on('click', 'stores', e => { const s = STORES[e.features[0].properties.i]; new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map); });
+  map.on('mouseenter', 'stores', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'stores', () => map.getCanvas().style.cursor = '');
+});
+const pin = document.createElement('div'); pin.className = 'fairpin'; pin.textContent = '★'; pin.title = FAIR.name;
+new maplibregl.Marker({ element: pin }).setLngLat([FAIR.lon, FAIR.lat])
+  .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<b>${esc(FAIR.name)}</b><br>${esc(FAIR.address)}`)).addTo(map);
+document.getElementById('n').textContent = STORES.length;
+const list = document.getElementById('list');
+function render(q) {
+  q = q.trim().toLowerCase();
+  list.innerHTML = '';
+  STORES.forEach(s => {
+    if (q && !(s[2].toLowerCase().includes(q) || s[4].startsWith(q) || s[1].toLowerCase().includes(q))) return;
+    const li = document.createElement('li');
+    li.tabIndex = 0;
+    li.innerHTML = `${esc(title(s[1]))}<br><small>${esc(title(s[2]))}, ${esc(s[3])} · ${s[7]} mi</small>`;
+    li.onclick = li.onkeydown = e => {
+      if (e.type !== 'click' && e.key !== 'Enter') return;
+      map.flyTo({ center: [s[6], s[5]], zoom: 14 });
+      new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map);
+    };
+    list.appendChild(li);
+  });
+}
+document.getElementById('q').oninput = e => render(e.target.value);
+render('');
+</script>
+</body>
+</html>

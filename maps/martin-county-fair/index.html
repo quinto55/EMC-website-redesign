@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Martin County Fair · Walgreens ticket outlets · EMC Tickets</title>
+<link rel="icon" href="https://emctickets.com/emc-site/icons/favicon-32x32.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+  :root { --red:#d7262e; --ink:#1d1d1f; --cream:#fbf7ef; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--cream); border-bottom:3px solid var(--red); }
+  header img { height:34px; }
+  header h1 { margin:0; font-size:17px; line-height:1.2; }
+  header p { margin:2px 0 0; font-size:13px; color:#555; }
+  .count { margin-left:auto; text-align:right; }
+  .count b { display:block; font-size:28px; line-height:1; color:var(--red); }
+  .count span { font-size:12px; color:#555; }
+  main { flex:1; display:flex; min-height:0; }
+  #map { flex:1; }
+  aside { width:300px; display:flex; flex-direction:column; border-left:1px solid #ddd; background:#fff; }
+  aside input { margin:10px; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font:inherit; }
+  aside ul { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
+  aside li { padding:8px 12px; border-top:1px solid #eee; cursor:pointer; font-size:13px; }
+  aside li:hover, aside li:focus { background:#fdf0f0; outline:none; }
+  aside li small { color:#666; }
+  footer { padding:6px 16px; font-size:12px; color:#555; background:var(--cream); border-top:1px solid #e5dfd2; }
+  footer a { color:var(--red); }
+  .maplibregl-popup-content { font:13px/1.4 system-ui,sans-serif; }
+  .fairpin { width:34px; height:34px; border-radius:50%; background:var(--red); border:3px solid #fff; box-shadow:0 1px 6px rgba(0,0,0,.4); color:#fff; font:700 16px/28px system-ui; text-align:center; }
+  @media (max-width:700px) { aside { display:none; } header img { height:26px; } .count b { font-size:22px; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="https://emctickets.com/emc-site/img/emc-logo-on-light.png" alt="EMC Tickets">
+  <div>
+    <h1>Martin County Fair</h1>
+    <p>Walgreens stores within 50 miles that could sell advance tickets</p>
+  </div>
+  <div class="count"><b id="n"></b><span>stores</span></div>
+</header>
+<main>
+  <div id="map" role="application" aria-label="Map of Walgreens stores near Martin County Fair"></div>
+  <aside>
+    <label for="q" style="position:absolute;left:-9999px">Search stores by town or zip</label>
+    <input id="q" type="search" placeholder="Search town or zip">
+    <ul id="list"></ul>
+  </aside>
+</main>
+<footer>Prepared by <a href="https://emctickets.com/retail-partners/" target="_blank" rel="noopener">EMC Tickets</a> · Store list current as of December 2026 · Final store participation set at program launch</footer>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+const FAIR = {"name": "Martin County Fair", "lat": 27.17304, "lon": -80.22694, "address": "2616 SE Dixie Hwy, Stuart, FL 34996"};   // {name, lat, lon, address}
+const STORES = [["5255","3180 SE FEDERAL HWY","STUART","FL","34994",27.17124,-80.2306,0.3],["3828","2110 SE OCEAN BLVD","STUART","FL","34996",27.19726,-80.22397,1.7],["6832","5800 SE FEDERAL HWY","STUART","FL","34997",27.13309,-80.20616,3.0],["11305","6545 S KANNER HWY","STUART","FL","34997",27.12661,-80.25196,3.6],["4174","3053 SW MARTIN DOWNS BLVD","PALM CITY","FL","34990",27.17254,-80.29488,4.2],["6520","1250 NE JENSEN BEACH BLVD","JENSEN BEACH","FL","34957",27.24468,-80.23536,5.0],["7330","4420 NW FEDERAL HWY","JENSEN BEACH","FL","34957",27.25967,-80.28187,6.9],["5465","1025 SE PORT ST LUCIE BLVD","PORT SAINT LUCIE","FL","34952",27.27198,-80.31897,8.9],["12302","9000 S US HIGHWAY 1","PORT ST LUCIE","FL","34952",27.29796,-80.30384,9.8],["4001","280 SW PORT ST LUCIE BLVD","PORT SAINT LUCIE","FL","34984",27.27396,-80.35078,10.3],["6383","2901 SW PORT ST LUCIE BLVD","PORT SAINT LUCIE","FL","34953",27.25718,-80.37539,10.8],["5335","7620 S US HIGHWAY 1","PORT SAINT LUCIE","FL","34952",27.32486,-80.31957,11.9],["12122","1954 SW GATLIN BLVD","PORT ST LUCIE","FL","34953",27.26444,-80.4091,12.9],["3110","692 SW PRIMA VISTA BLVD","PORT SAINT LUCIE","FL","34983",27.31764,-80.37115,13.4],["4804","1661 NW SAINT LUCIE WEST BLVD","PORT SAINT LUCIE","FL","34986",27.31238,-80.40063,14.4],["4727","4950 S US HIGHWAY 1","FORT PIERCE","FL","34982",27.37506,-80.32569,15.2],["4279","1800 W INDIANTOWN RD","JUPITER","FL","33458",26.93417,-80.12545,17.6],["4916","1448 N US HIGHWAY 1","TEQUESTA","FL","33469",26.9521,-80.08536,17.6],["5173","439 W INDIANTOWN RD","JUPITER","FL","33458",26.93411,-80.10053,18.2],["4391","2501 VIRGINIA AVE","FORT PIERCE","FL","34981",27.42548,-80.35042,19.0],["10705","2592 S JENKINS RD","FORT PIERCE","FL","34947",27.41821,-80.3827,19.5],["10741","1603 S US HIGHWAY 1","FORT PIERCE","FL","34950",27.46342,-80.33012,21.0],["9044","4860 DONALD ROSS RD","PALM BEACH GARDENS","FL","33418",26.87271,-80.16571,21.1],["1622","4050 S US HIGHWAY 1 STE 302","JUPITER","FL","33477",26.8952,-80.06081,21.7],["10576","6297 PGA BLVD","PALM BEACH GARDENS","FL","33418",26.83921,-80.13584,23.7],["21579","12475 NORTHLAKE BLVD","PALM BEACH GARDENS","FL","33412",26.8033,-80.21732,25.6],["6405","3063 NORTHLAKE BLVD","PALM BEACH GARDENS","FL","33403",26.80836,-80.08328,26.7],["5254","230 US HIGHWAY 1","NORTH PALM BEACH","FL","33408",26.80615,-80.05549,27.5],["12342","15940 ORANGE BLVD","LOXAHATCHEE","FL","33470",26.7798,-80.29356,27.5],["3455","2501 BROADWAY","RIVIERA BEACH","FL","33404",26.78277,-80.05488,29.0],["4765","2050 45TH ST","WEST PALM BEACH","FL","33407",26.7588,-80.08585,29.9],["1938","1208 ROYAL PALM BEACH BLVD","ROYAL PALM BEACH","FL","33411",26.70776,-80.22908,32.1],["7265","9921 OKEECHOBEE BLVD","WEST PALM BEACH","FL","33411",26.70931,-80.19973,32.1],["3607","915 S US HIGHWAY 1","VERO BEACH","FL","32962",27.61814,-80.3889,32.3],["4177","6907 OKEECHOBEE BLVD","WEST PALM BEACH","FL","33411",26.70802,-80.14979,32.5],["4593","2200 PALM BEACH LAKES BLVD","WEST PALM BEACH","FL","33409",26.71158,-80.09603,32.9],["16388","4560 OKEECHOBEE BLVD","WEST PALM BEACH","FL","33417",26.70682,-80.11208,33.0],["3608","1705 US HIGHWAY 1","VERO BEACH","FL","32960",27.63352,-80.38925,33.3],["1127","850 43RD AVE SW","VERO BEACH","FL","32968",27.5932,-80.50868,33.8],["4618","12001 SOUTHERN BLVD","LOXAHATCHEE","FL","33470",26.68186,-80.24701,34.0],["4642","5755 20TH ST","VERO BEACH","FL","32966",27.63867,-80.44624,34.9],["15208","1250 GREENVIEW SHORES BLVD","WELLINGTON","FL","33414",26.66354,-80.269,35.3],["5067","963 S MILITARY TRL","WEST PALM BEACH","FL","33415",26.66333,-80.11279,35.9],["15209","4001 S DIXIE HWY","WEST PALM BEACH","FL","33405",26.67566,-80.0548,36.0],["9384","10420 FOREST HILL BLVD","WELLINGTON","FL","33414",26.65123,-80.21074,36.1],["10760","1780 S CONGRESS AVE","PALM SPRINGS","FL","33406",26.66408,-80.09237,36.1],["15619","6591 FOREST HILL BLVD","GREENACRES","FL","33413",26.65124,-80.14677,36.4],["4075","100 NW PARK ST","OKEECHOBEE","FL","34972",27.24308,-80.82983,37.4],["11737","5285 US HIGHWAY 1","VERO BEACH","FL","32967",27.68928,-80.41252,37.4],["5078","4125 S STATE ROAD 7","LAKE WORTH","FL","33449",26.61802,-80.20486,38.4],["4280","3184 S CONGRESS AVE","PALM SPRINGS","FL","33461",26.62885,-80.08863,38.6],["15138","4020 S JOG RD","GREENACRES","FL","33467",26.61865,-80.14665,38.6],["3331","1001 N DIXIE HWY","LAKE WORTH","FL","33460",26.62766,-80.05701,39.1],["3487","4475 MELALEUCA LN","LAKE WORTH","FL","33461",26.60742,-80.1135,39.7],["4594","531 S DIXIE HWY","LAKE WORTH","FL","33460",26.60942,-80.05764,40.3],["3713","6558 LANTANA RD","LAKE WORTH","FL","33467",26.58961,-80.14869,40.6],["5174","105 E OCEAN AVE","LANTANA","FL","33462",26.58446,-80.05178,42.1],["6123","6975 S CONGRESS AVE","LAKE WORTH","FL","33462",26.57287,-80.08978,42.3],["4954","4943 LE CHALET BLVD","BOYNTON BEACH","FL","33436",26.55481,-80.12174,43.2],["6016","101 N MAIN ST","BELLE GLADE","FL","33430",26.68653,-80.66769,43.2],["6991","9595 N US HIGHWAY 1","SEBASTIAN","FL","32958",27.76814,-80.44458,43.2],["10791","10110 LYONS RD","BOYNTON BEACH","FL","33473",26.52612,-80.18841,44.8],["4619","999 SEBASTIAN BLVD","SEBASTIAN","FL","32958",27.77953,-80.4968,45.1],["4176","399 N CONGRESS AVE","BOYNTON BEACH","FL","33426",26.52979,-80.09059,45.2],["5795","10951 S JOG RD","BOYNTON BEACH","FL","33437",26.51414,-80.14733,45.8],["3546","11079 S MILITARY TRL","BOYNTON BEACH","FL","33436",26.51277,-80.12333,46.1],["5490","1601 S CONGRESS AVE","BOYNTON BEACH","FL","33426",26.51263,-80.09028,46.4],["74","1634 S FEDERAL HWY","BOYNTON BEACH","FL","33435",26.51425,-80.05894,46.7],["4248","13613 US HIGHWAY 1","SEBASTIAN","FL","32958",27.8413,-80.48714,48.8],["5681","13950 S JOG RD","WEST DELRAY BEACH","FL","33446",26.46981,-80.14696,48.8],["6014","1015 S FEDERAL HWY","DELRAY BEACH","FL","33483",26.47676,-80.06694,49.1],["2547","430 NE 6TH AVE","DELRAY BEACH","FL","33483",26.46958,-80.06726,49.6],["5489","4999 W ATLANTIC AVE","DELRAY BEACH","FL","33445",26.45781,-80.12224,49.8],["5068","10 S CONGRESS AVE","DELRAY BEACH","FL","33445",26.45983,-80.09371,50.0]]; // [[store#, address, city, state, zip, lat, lon, miles], ...] sorted by miles
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const title = s => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+// 50-mile ring as a 96-point polygon
+const ring = Array.from({ length: 97 }, (_, i) => {
+  const a = i / 96 * 2 * Math.PI, dLat = 50 / 69.05 * Math.cos(a);
+  return [FAIR.lon + 50 / (69.17 * Math.cos(FAIR.lat * Math.PI / 180)) * Math.sin(a), FAIR.lat + dLat];
+});
+const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+const map = new maplibregl.Map({
+  container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
+  bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+  fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true }
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+map.addControl(new maplibregl.FullscreenControl());
+const popup = s => `<b>Walgreens #${esc(s[0])}</b><br>${esc(title(s[1]))}<br>${esc(title(s[2]))}, ${esc(s[3])} ${esc(s[4])}<br><small>${s[7]} miles from the fair</small>`;
+map.on('load', () => {
+  map.addSource('ring', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } } });
+  map.addLayer({ id: 'ring-fill', type: 'fill', source: 'ring', paint: { 'fill-color': '#d7262e', 'fill-opacity': .05 } });
+  map.addLayer({ id: 'ring-line', type: 'line', source: 'ring', paint: { 'line-color': '#d7262e', 'line-width': 1.5, 'line-dasharray': [3, 3] } });
+  map.addSource('stores', { type: 'geojson', data: { type: 'FeatureCollection', features: STORES.map((s, i) => ({ type: 'Feature', id: i, properties: { i }, geometry: { type: 'Point', coordinates: [s[6], s[5]] } })) } });
+  map.addLayer({ id: 'stores', type: 'circle', source: 'stores', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 12, 8], 'circle-color': '#d7262e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
+  map.on('click', 'stores', e => { const s = STORES[e.features[0].properties.i]; new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map); });
+  map.on('mouseenter', 'stores', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'stores', () => map.getCanvas().style.cursor = '');
+});
+const pin = document.createElement('div'); pin.className = 'fairpin'; pin.textContent = '★'; pin.title = FAIR.name;
+new maplibregl.Marker({ element: pin }).setLngLat([FAIR.lon, FAIR.lat])
+  .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<b>${esc(FAIR.name)}</b><br>${esc(FAIR.address)}`)).addTo(map);
+document.getElementById('n').textContent = STORES.length;
+const list = document.getElementById('list');
+function render(q) {
+  q = q.trim().toLowerCase();
+  list.innerHTML = '';
+  STORES.forEach(s => {
+    if (q && !(s[2].toLowerCase().includes(q) || s[4].startsWith(q) || s[1].toLowerCase().includes(q))) return;
+    const li = document.createElement('li');
+    li.tabIndex = 0;
+    li.innerHTML = `${esc(title(s[1]))}<br><small>${esc(title(s[2]))}, ${esc(s[3])} · ${s[7]} mi</small>`;
+    li.onclick = li.onkeydown = e => {
+      if (e.type !== 'click' && e.key !== 'Enter') return;
+      map.flyTo({ center: [s[6], s[5]], zoom: 14 });
+      new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map);
+    };
+    list.appendChild(li);
+  });
+}
+document.getElementById('q').oninput = e => render(e.target.value);
+render('');
+</script>
+</body>
+</html>

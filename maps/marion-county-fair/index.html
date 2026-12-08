@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Marion County Fair · Walgreens ticket outlets · EMC Tickets</title>
+<link rel="icon" href="https://emctickets.com/emc-site/icons/favicon-32x32.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+  :root { --red:#d7262e; --ink:#1d1d1f; --cream:#fbf7ef; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--cream); border-bottom:3px solid var(--red); }
+  header img { height:34px; }
+  header h1 { margin:0; font-size:17px; line-height:1.2; }
+  header p { margin:2px 0 0; font-size:13px; color:#555; }
+  .count { margin-left:auto; text-align:right; }
+  .count b { display:block; font-size:28px; line-height:1; color:var(--red); }
+  .count span { font-size:12px; color:#555; }
+  main { flex:1; display:flex; min-height:0; }
+  #map { flex:1; }
+  aside { width:300px; display:flex; flex-direction:column; border-left:1px solid #ddd; background:#fff; }
+  aside input { margin:10px; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font:inherit; }
+  aside ul { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
+  aside li { padding:8px 12px; border-top:1px solid #eee; cursor:pointer; font-size:13px; }
+  aside li:hover, aside li:focus { background:#fdf0f0; outline:none; }
+  aside li small { color:#666; }
+  footer { padding:6px 16px; font-size:12px; color:#555; background:var(--cream); border-top:1px solid #e5dfd2; }
+  footer a { color:var(--red); }
+  .maplibregl-popup-content { font:13px/1.4 system-ui,sans-serif; }
+  .fairpin { width:34px; height:34px; border-radius:50%; background:var(--red); border:3px solid #fff; box-shadow:0 1px 6px rgba(0,0,0,.4); color:#fff; font:700 16px/28px system-ui; text-align:center; }
+  @media (max-width:700px) { aside { display:none; } header img { height:26px; } .count b { font-size:22px; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="https://emctickets.com/emc-site/img/emc-logo-on-light.png" alt="EMC Tickets">
+  <div>
+    <h1>Marion County Fair</h1>
+    <p>Walgreens stores within 50 miles that could sell advance tickets</p>
+  </div>
+  <div class="count"><b id="n"></b><span>stores</span></div>
+</header>
+<main>
+  <div id="map" role="application" aria-label="Map of Walgreens stores near Marion County Fair"></div>
+  <aside>
+    <label for="q" style="position:absolute;left:-9999px">Search stores by town or zip</label>
+    <input id="q" type="search" placeholder="Search town or zip">
+    <ul id="list"></ul>
+  </aside>
+</main>
+<footer>Prepared by <a href="https://emctickets.com/retail-partners/" target="_blank" rel="noopener">EMC Tickets</a> · Store list current as of December 2026 · Final store participation set at program launch</footer>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+const FAIR = {"name": "Marion County Fair", "lat": 29.23089, "lon": -82.19367, "address": "I-75 Flea Market, 4121 NW 44th Ave, Ocala, FL 34482"};   // {name, lat, lon, address}
+const STORES = [["10671","1260 NW 35TH ST","OCALA","FL","34475",29.22308,-82.14865,2.8],["16546","474 SW 17TH ST","OCALA","FL","34471",29.18269,-82.15452,4.1],["3391","807 E SILVER SPRINGS BLVD","OCALA","FL","34470",29.18715,-82.12973,4.9],["1724","4899 NW BLITCHTON RD","OCALA","FL","34482",29.24439,-82.27503,5.0],["2224","4747 SW COLLEGE RD","OCALA","FL","34474",29.13489,-82.20089,6.6],["3389","3529 E SILVER SPRINGS BLVD","OCALA","FL","34470",29.19656,-82.08868,6.8],["7207","6015 SW HIGHWAY 200","OCALA","FL","34476",29.11717,-82.21877,8.0],["7589","3500 SE MARICAMP RD","OCALA","FL","34471",29.15855,-82.08841,8.1],["13585","7921 SW HIGHWAY 200","OCALA","FL","34476",29.08614,-82.25034,10.6],["11991","89 MIDWAY RD","OCALA","FL","34472",29.11469,-82.03128,12.7],["11486","260 MARION OAKS BLVD","OCALA","FL","34473",29.03439,-82.19153,13.6],["4426","4920 SE ABSHIER BLVD","BELLEVIEW","FL","34420",29.05311,-82.03873,15.4],["11306","8 NW MAIN ST","WILLISTON","FL","32696",29.3874,-82.44777,18.7],["5578","11283 N WILLIAMS ST","DUNNELLON","FL","34432",29.05986,-82.45459,19.7],["7468","8591 SE 165TH MULBERRY LN","THE VILLAGES","FL","32162",28.98125,-82.01025,20.5],["5432","1581 BELLA CRUZ DR","THE VILLAGES","FL","32159",28.95336,-81.96001,23.8],["10373","2235 PARR DR","LADY LAKE","FL","32162",28.92614,-82.00931,23.8],["9847","4020 N LECANTO HWY","BEVERLY HILLS","FL","34465",28.9224,-82.46565,26.9],["15495","2615 BURNSED BLVD","THE VILLAGES","FL","32163",28.86447,-82.01904,27.4],["5980","795 W NORVELL BRYANT HWY","HERNANDO","FL","34442",28.90012,-82.44876,27.6],["5691","104 S APOPKA AVE","INVERNESS","FL","34452",28.83514,-82.33025,28.6],["6723","890 N US HIGHWAY 27/441","LADY LAKE","FL","32159",28.89651,-81.90991,28.8],["11329","400 COLONY BLVD","THE VILLAGES","FL","32162",28.8662,-81.95726,29.0],["9304","3455 SW ARCHER RD","GAINESVILLE","FL","32608",29.6251,-82.37439,29.3],["4272","1120 E UNIVERSITY AVE","GAINESVILLE","FL","32641",29.65205,-82.31046,29.9],["5024","2415 SW 75TH ST","GAINESVILLE","FL","32608",29.63029,-82.4224,30.8],["16466","620 KRISTINE WAY","THE VILLAGES","FL","32163",28.8239,-81.96501,31.3],["4037","1615 NW 13TH ST","GAINESVILLE","FL","32609",29.66685,-82.33902,31.4],["5994","7520 W NEWBERRY RD","GAINESVILLE","FL","32606",29.65981,-82.42258,32.7],["12316","3909 NW 13TH ST","GAINESVILLE","FL","32609",29.68866,-82.33885,32.8],["5338","310 NE US HIGHWAY 19","CRYSTAL RIVER","FL","34429",28.89768,-82.58598,33.0],["11245","14040 W NEWBERRY RD","NEWBERRY","FL","32669",29.65407,-82.49311,34.3],["10792","5171 NW 43RD ST","GAINESVILLE","FL","32606",29.70159,-82.38883,34.6],["6940","901 S 14TH ST","LEESBURG","FL","34748",28.80299,-81.88774,34.9],["9617","9125 NW 39TH AVE","GAINESVILLE","FL","32606",29.68876,-82.43949,34.9],["6163","2010 CITRUS BLVD","LEESBURG","FL","34748",28.773,-81.88262,36.8],["4217","4029 S SUNCOAST BLVD","HOMOSASSA","FL","34446",28.80329,-82.57627,37.5],["4648","11101 US HIGHWAY 441","TAVARES","FL","32778",28.81901,-81.77344,38.1],["6887","27440 US HIGHWAY 27","LEESBURG","FL","34748",28.74367,-81.87517,38.8],["9421","115 N LAWRENCE BLVD","KEYSTONE HEIGHTS","FL","32656",29.78601,-82.03114,39.6],["12105","680 E BURLEIGH BLVD","TAVARES","FL","32778",28.82015,-81.72182,40.2],["5809","2005 N HIGHWAY 19","EUSTIS","FL","32726",28.85414,-81.67994,40.5],["9747","9427 S SUNCOAST BLVD","HOMOSASSA","FL","34446",28.72482,-82.55258,41.1],["5779","101 W ARDICE AVE","EUSTIS","FL","32726",28.82928,-81.68552,41.4],["4734","719 S STATE ROAD 19","PALATKA","FL","32177",29.64286,-81.67553,42.2],["11244","15155 NW US HIGHWAY 441","ALACHUA","FL","32615",29.79432,-82.49505,42.9],["2928","18910 US HIGHWAY 441","MOUNT DORA","FL","32757",28.82389,-81.6435,43.5],["9787","2227 N YOUNG BLVD","CHIEFLAND","FL","32626",29.50296,-82.87146,44.9],["7916","20020 CORTEZ BLVD","BROOKSVILLE","FL","34601",28.53998,-82.40331,49.4],["9231","205 W MADISON ST","STARKE","FL","32091",29.94366,-82.11081,49.5]]; // [[store#, address, city, state, zip, lat, lon, miles], ...] sorted by miles
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const title = s => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+// 50-mile ring as a 96-point polygon
+const ring = Array.from({ length: 97 }, (_, i) => {
+  const a = i / 96 * 2 * Math.PI, dLat = 50 / 69.05 * Math.cos(a);
+  return [FAIR.lon + 50 / (69.17 * Math.cos(FAIR.lat * Math.PI / 180)) * Math.sin(a), FAIR.lat + dLat];
+});
+const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+const map = new maplibregl.Map({
+  container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
+  bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+  fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true }
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+map.addControl(new maplibregl.FullscreenControl());
+const popup = s => `<b>Walgreens #${esc(s[0])}</b><br>${esc(title(s[1]))}<br>${esc(title(s[2]))}, ${esc(s[3])} ${esc(s[4])}<br><small>${s[7]} miles from the fair</small>`;
+map.on('load', () => {
+  map.addSource('ring', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } } });
+  map.addLayer({ id: 'ring-fill', type: 'fill', source: 'ring', paint: { 'fill-color': '#d7262e', 'fill-opacity': .05 } });
+  map.addLayer({ id: 'ring-line', type: 'line', source: 'ring', paint: { 'line-color': '#d7262e', 'line-width': 1.5, 'line-dasharray': [3, 3] } });
+  map.addSource('stores', { type: 'geojson', data: { type: 'FeatureCollection', features: STORES.map((s, i) => ({ type: 'Feature', id: i, properties: { i }, geometry: { type: 'Point', coordinates: [s[6], s[5]] } })) } });
+  map.addLayer({ id: 'stores', type: 'circle', source: 'stores', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 12, 8], 'circle-color': '#d7262e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
+  map.on('click', 'stores', e => { const s = STORES[e.features[0].properties.i]; new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map); });
+  map.on('mouseenter', 'stores', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'stores', () => map.getCanvas().style.cursor = '');
+});
+const pin = document.createElement('div'); pin.className = 'fairpin'; pin.textContent = '★'; pin.title = FAIR.name;
+new maplibregl.Marker({ element: pin }).setLngLat([FAIR.lon, FAIR.lat])
+  .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<b>${esc(FAIR.name)}</b><br>${esc(FAIR.address)}`)).addTo(map);
+document.getElementById('n').textContent = STORES.length;
+const list = document.getElementById('list');
+function render(q) {
+  q = q.trim().toLowerCase();
+  list.innerHTML = '';
+  STORES.forEach(s => {
+    if (q && !(s[2].toLowerCase().includes(q) || s[4].startsWith(q) || s[1].toLowerCase().includes(q))) return;
+    const li = document.createElement('li');
+    li.tabIndex = 0;
+    li.innerHTML = `${esc(title(s[1]))}<br><small>${esc(title(s[2]))}, ${esc(s[3])} · ${s[7]} mi</small>`;
+    li.onclick = li.onkeydown = e => {
+      if (e.type !== 'click' && e.key !== 'Enter') return;
+      map.flyTo({ center: [s[6], s[5]], zoom: 14 });
+      new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map);
+    };
+    list.appendChild(li);
+  });
+}
+document.getElementById('q').oninput = e => render(e.target.value);
+render('');
+</script>
+</body>
+</html>
