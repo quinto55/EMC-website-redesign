@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Hebron Harvest Fair · Walgreens ticket outlets · EMC Tickets</title>
+<link rel="icon" href="https://emctickets.com/emc-site/icons/favicon-32x32.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+  :root { --red:#d7262e; --ink:#1d1d1f; --cream:#fbf7ef; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--cream); border-bottom:3px solid var(--red); }
+  header img { height:34px; }
+  header h1 { margin:0; font-size:17px; line-height:1.2; }
+  header p { margin:2px 0 0; font-size:13px; color:#555; }
+  .count { margin-left:auto; text-align:right; }
+  .count b { display:block; font-size:28px; line-height:1; color:var(--red); }
+  .count span { font-size:12px; color:#555; }
+  main { flex:1; display:flex; min-height:0; }
+  #map { flex:1; }
+  aside { width:300px; display:flex; flex-direction:column; border-left:1px solid #ddd; background:#fff; }
+  aside input { margin:10px; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font:inherit; }
+  aside ul { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
+  aside li { padding:8px 12px; border-top:1px solid #eee; cursor:pointer; font-size:13px; }
+  aside li:hover, aside li:focus { background:#fdf0f0; outline:none; }
+  aside li small { color:#666; }
+  footer { padding:6px 16px; font-size:12px; color:#555; background:var(--cream); border-top:1px solid #e5dfd2; }
+  footer a { color:var(--red); }
+  .maplibregl-popup-content { font:13px/1.4 system-ui,sans-serif; }
+  .fairpin { width:34px; height:34px; border-radius:50%; background:var(--red); border:3px solid #fff; box-shadow:0 1px 6px rgba(0,0,0,.4); color:#fff; font:700 16px/28px system-ui; text-align:center; }
+  @media (max-width:700px) { aside { display:none; } header img { height:26px; } .count b { font-size:22px; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="https://emctickets.com/emc-site/img/emc-logo-on-light.png" alt="EMC Tickets">
+  <div>
+    <h1>Hebron Harvest Fair</h1>
+    <p>Walgreens stores within 50 miles that could sell advance tickets</p>
+  </div>
+  <div class="count"><b id="n"></b><span>stores</span></div>
+</header>
+<main>
+  <div id="map" role="application" aria-label="Map of Walgreens stores near Hebron Harvest Fair"></div>
+  <aside>
+    <label for="q" style="position:absolute;left:-9999px">Search stores by town or zip</label>
+    <input id="q" type="search" placeholder="Search town or zip">
+    <ul id="list"></ul>
+  </aside>
+</main>
+<footer>Prepared by <a href="https://emctickets.com/retail-partners/" target="_blank" rel="noopener">EMC Tickets</a> · Store list current as of December 2026 · Final store participation set at program launch</footer>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+const FAIR = {"name": "Hebron Harvest Fair", "lat": 41.66849, "lon": -72.38943, "address": "347 Gilead St, Hebron, CT 06248"};   // {name, lat, lon, address}
+const STORES = [["17216","27 BROADWAY ST","COLCHESTER","CT","06415",41.57669,-72.33346,7.0],["11533","1312 MANCHESTER RD","GLASTONBURY","CT","06033",41.71363,-72.52656,7.7],["7333","1475 MAIN ST","WILLIMANTIC","CT","06226",41.71631,-72.23147,8.8],["11919","1630 BOSTON TPKE","COVENTRY","CT","06238",41.79839,-72.37051,9.0],["5407","295 MAIN ST","MANCHESTER","CT","06040",41.78332,-72.52314,10.5],["2228","2900 MAIN ST","GLASTONBURY","CT","06033",41.72226,-72.61472,12.2],["6654","149 DEMING ST","MANCHESTER","CT","06042",41.81358,-72.52587,12.2],["6992","529 TALCOTTVILLE RD","VERNON ROCKVILLE","CT","06066",41.8511,-72.48382,13.5],["4490","1100 SILAS DEANE HWY","WETHERSFIELD","CT","06109",41.69044,-72.65581,13.8],["1977","188 UNION ST","VERNON ROCKVILLE","CT","06066",41.86851,-72.46514,14.4],["19532","227 MAIN ST","PORTLAND","CT","06480",41.5744,-72.63953,14.5],["9784","20 CONNECTICUT BLVD","EAST HARTFORD","CT","06108",41.76948,-72.64481,14.9],["9818","4 HAMMERHEAD PL","CROMWELL","CT","06416",41.60199,-72.68129,15.8],["2858","633 WASHINGTON ST","MIDDLETOWN","CT","06457",41.55514,-72.67199,16.6],["7047","2920 BERLIN TPKE","NEWINGTON","CT","06111",41.66917,-72.71797,17.0],["18969","1291 ALBANY AVENUE","HARTFORD","CT","06112",41.78271,-72.69783,17.8],["15207","668 FARMINGTON AVE","WEST HARTFORD","CT","06119",41.76567,-72.71638,18.2],["2976","399 W MAIN ST","NORWICH","CT","06360",41.52032,-72.09316,18.4],["10119","980 FARMINGTON AVE","BERLIN","CT","06037",41.63184,-72.76169,19.4],["10261","180 MAIN ST","DEEP RIVER","CT","06417",41.38382,-72.43527,19.8],["1826","324 N MAIN ST","WEST HARTFORD","CT","06117",41.78395,-72.74665,20.1],["7585","102 WASHINGTON ST","NEW BRITAIN","CT","06051",41.67094,-72.78416,20.4],["17433","84 W STAFFORD RD","STAFFORD SPRINGS","CT","06076",41.9682,-72.33083,20.9],["17298","835 PARK AVE","BLOOMFIELD","CT","06002",41.83017,-72.73576,21.1],["19244","27 MAIN ST","JEWETT CITY","CT","06351",41.60528,-71.98318,21.4],["19888","601 NORWICH NEW LONDON TPKE STE F","UNCASVILLE","CT","06382",41.4428,-72.10474,21.4],["9746","1 ELM ST","WINDSOR LOCKS","CT","06096",41.92627,-72.64781,22.2],["9820","825 E MAIN ST","MERIDEN","CT","06450",41.52846,-72.7757,22.2],["17767","125 WESTBROOK ROAD STE 7","ESSEX","CT","06426",41.33916,-72.41559,22.8],["17893","340 FLANDERS RD","EAST LYME","CT","06333",41.36397,-72.20926,23.0],["7086","5 FARMINGTON AVE","PLAINVILLE","CT","06062",41.6747,-72.85837,24.2],["19944","71 PALOMBA DR","ENFIELD","CT","06082",41.99658,-72.57332,24.6],["9432","2 SHAKER RD","ENFIELD","CT","06082",42.00115,-72.56577,24.7],["7641","359 MAIN ST","SOUTHINGTON","CT","06489",41.59506,-72.87837,25.8],["17929","20 PROSPECT ST","MOOSUP","CT","06354",41.71297,-71.88182,26.4],["10483","698 BANK ST","NEW LONDON","CT","06320",41.34951,-72.10403,26.5],["10244","1211 BOSTON POST RD","WESTBROOK","CT","06498",41.28537,-72.44777,26.6],["5134","540 BUSHY HILL RD","SIMSBURY","CT","06070",41.81774,-72.86686,26.7],["10647","284 S COLONY RD","WALLINGFORD","CT","06492",41.45142,-72.82705,27.1],["7759","441 LONG HILL RD","GROTON","CT","06340",41.35503,-72.06071,27.5],["11825","525 FARMINGTON AVE","BRISTOL","CT","06010",41.68996,-72.92619,27.7],["7814","218 E MAIN ST","CLINTON","CT","06413",41.27293,-72.50742,28.0],["7703","54 CENTER SQ","EAST LONGMEADOW","MA","01028",42.06459,-72.51264,28.1],["12058","1093 N MAIN ST","DAYVILLE","CT","06241",41.84083,-71.87664,29.0],["17787","381 COOLEY ST","SPRINGFIELD","MA","01128",42.09294,-72.49923,29.9],["19421","117 MAIN ST","MONSON","MA","01057",42.09894,-72.31519,30.0],["3736","501 SUMNER AVE","SPRINGFIELD","MA","01108",42.08601,-72.55817,30.1],["17500","203 KENNEDY DR","PUTNAM","CT","06260",41.91743,-71.91009,30.1],["1455","1116 BOSTON POST RD","GUILFORD","CT","06437",41.28756,-72.68626,30.5],["9071","49 WASHINGTON AVE","NORTH HAVEN","CT","06473",41.39066,-72.85982,31.0],["2311","1919 WILBRAHAM RD","SPRINGFIELD","MA","01129",42.11476,-72.49738,31.3],["4358","60 SPRINGFIELD ST","AGAWAM","MA","01001",42.08958,-72.63026,31.6],["9101","2505 WHITNEY AVE","HAMDEN","CT","06518",41.38826,-72.90007,32.7],["10127","625 CAREW ST","SPRINGFIELD","MA","01104",42.12256,-72.58776,33.0],["3944","329 E MAIN ST","BRANFORD","CT","06405",41.29285,-72.7851,33.1],["17650","592 COLLEGE HWY STE 1","SOUTHWICK","MA","01077",42.05804,-72.76756,33.2],["18421","455 MAIN ST","SOUTHBRIDGE","MA","01550",42.07026,-72.01208,33.9],["2699","54 EAST ST","LUDLOW","MA","01056",42.15674,-72.4824,34.1],["17302","1047 THORNDIKE ST","PALMER","MA","01069",42.15945,-72.32897,34.1],["2410","1697 WHITNEY AVE STE 3","HAMDEN","CT","06517",41.3606,-72.90937,34.3],["17542","1 SAINT JAMES AVE","CHICOPEE","MA","01020",42.14761,-72.57953,34.5],["6914","87 FOXON ST","NEW HAVEN","CT","06513",41.31952,-72.87262,34.7],["17726","37 SOUTH BROAD STREET","PAWCATUCK","CT","06379",41.37519,-71.84585,34.7],["3192","649 W MAIN ST STE 2","WATERBURY","CT","06702",41.55815,-73.05134,35.0],["10309","1036 W MAIN ST","BRANFORD","CT","06405",41.27528,-72.8322,35.5],["17899","455 S MAIN ST","THOMASTON","CT","06787",41.66963,-73.07743,35.5],["18949","7 E SILVER ST","WESTFIELD","MA","01085",42.11399,-72.74681,35.9],["17673","577 MEADOW ST","CHICOPEE","MA","01013",42.17048,-72.61442,36.6],["19240","5 SCHOFIELD AVE","DUDLEY","MA","01571",42.04711,-71.89042,36.7],["18975","1271 MAIN ST","WATERTOWN","CT","06795",41.59132,-73.10672,37.4],["6474","88 YORK ST","NEW HAVEN","CT","06511",41.30616,-72.9334,37.7],["18169","620 MAIN ST","WATERTOWN","CT","06795",41.60207,-73.11618,37.8],["7063","583 JAMES ST","CHICOPEE","MA","01020",42.20079,-72.57061,37.9],["5949","28 E ELM ST","TORRINGTON","CT","06790",41.81117,-73.12006,38.9],["4967","1588 NORTHAMPTON ST","HOLYOKE","MA","01040",42.21067,-72.62977,39.4],["7584","394 CAMPBELL AVE","WEST HAVEN","CT","06516",41.26863,-72.94866,40.0],["11619","144 BANK ST","SEYMOUR","CT","06483",41.39778,-73.08131,40.4],["10128","171 WEST ST","WARE","MA","01082",42.25431,-72.25446,41.1],["19134","331 WEST ST","LITCHFIELD","CT","06759",41.7454,-73.20314,42.3],["11128","875 TIOGUE AVE","COVENTRY","RI","02816",41.68074,-71.56866,42.4],["17885","14 COLLEGE HWY","SOUTHAMPTON","MA","01073",42.25257,-72.69854,43.4],["19343","47 VILLAGE PLAZA WAY","NORTH SCITUATE","RI","02857",41.83585,-71.57287,43.7],["7258","370 MAIN ST S","SOUTHBURY","CT","06488",41.47171,-73.22299,45.2],["19838","1080 BALD HILL RD","WARWICK","RI","02886",41.70903,-71.49082,46.5],["9612","700 BRIDGEPORT AVE STE 101","SHELTON","CT","06484",41.27614,-73.12285,46.7],["19981","10095 ROUTE 25","MATTITUCK","NY","11952",41.00165,-72.5476,46.8],["10476","1583 ATWOOD AVE","JOHNSTON","RI","02919",41.82885,-71.50027,47.2],["11998","225R KING ST","NORTHAMPTON","MA","01060",42.32721,-72.63333,47.2],["3899","1387 PLAINFIELD ST","JOHNSTON","RI","02919",41.79629,-71.48211,47.6],["19165","900 VICTORY HWY # 21","NORTH SMITHFIELD","RI","02896",42.00655,-71.58406,47.6],["3704","3336 POST RD","WARWICK","RI","02886",41.69867,-71.45972,48.0],["6503","541 BRIDGEPORT AVE","MILFORD","CT","06460",41.20709,-73.08816,48.2],["19680","7691 POST RD","NORTH KINGSTOWN","RI","02852",41.58928,-71.4578,48.4],["18335","25 MAIN ST","MILLBURY","MA","01527",42.19208,-71.76083,48.5],["19452","348 GREENWOOD ST","WORCESTER","MA","01607",42.21334,-71.79595,48.5],["11147","1 POCASSET AVE","PROVIDENCE","RI","02909",41.81334,-71.44847,49.5],["19761","1510 SMITH ST","NORTH PROVIDENCE","RI","02911",41.84992,-71.4612,49.5],["19189","20 WOODRUFF AVE","NARRAGANSETT","RI","02882",41.43093,-71.48204,49.7]]; // [[store#, address, city, state, zip, lat, lon, miles], ...] sorted by miles
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const title = s => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+// 50-mile ring as a 96-point polygon
+const ring = Array.from({ length: 97 }, (_, i) => {
+  const a = i / 96 * 2 * Math.PI, dLat = 50 / 69.05 * Math.cos(a);
+  return [FAIR.lon + 50 / (69.17 * Math.cos(FAIR.lat * Math.PI / 180)) * Math.sin(a), FAIR.lat + dLat];
+});
+const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+const map = new maplibregl.Map({
+  container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
+  bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+  fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true }
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+map.addControl(new maplibregl.FullscreenControl());
+const popup = s => `<b>Walgreens #${esc(s[0])}</b><br>${esc(title(s[1]))}<br>${esc(title(s[2]))}, ${esc(s[3])} ${esc(s[4])}<br><small>${s[7]} miles from the fair</small>`;
+map.on('load', () => {
+  map.addSource('ring', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } } });
+  map.addLayer({ id: 'ring-fill', type: 'fill', source: 'ring', paint: { 'fill-color': '#d7262e', 'fill-opacity': .05 } });
+  map.addLayer({ id: 'ring-line', type: 'line', source: 'ring', paint: { 'line-color': '#d7262e', 'line-width': 1.5, 'line-dasharray': [3, 3] } });
+  map.addSource('stores', { type: 'geojson', data: { type: 'FeatureCollection', features: STORES.map((s, i) => ({ type: 'Feature', id: i, properties: { i }, geometry: { type: 'Point', coordinates: [s[6], s[5]] } })) } });
+  map.addLayer({ id: 'stores', type: 'circle', source: 'stores', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 12, 8], 'circle-color': '#d7262e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
+  map.on('click', 'stores', e => { const s = STORES[e.features[0].properties.i]; new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map); });
+  map.on('mouseenter', 'stores', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'stores', () => map.getCanvas().style.cursor = '');
+});
+const pin = document.createElement('div'); pin.className = 'fairpin'; pin.textContent = '★'; pin.title = FAIR.name;
+new maplibregl.Marker({ element: pin }).setLngLat([FAIR.lon, FAIR.lat])
+  .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<b>${esc(FAIR.name)}</b><br>${esc(FAIR.address)}`)).addTo(map);
+document.getElementById('n').textContent = STORES.length;
+const list = document.getElementById('list');
+function render(q) {
+  q = q.trim().toLowerCase();
+  list.innerHTML = '';
+  STORES.forEach(s => {
+    if (q && !(s[2].toLowerCase().includes(q) || s[4].startsWith(q) || s[1].toLowerCase().includes(q))) return;
+    const li = document.createElement('li');
+    li.tabIndex = 0;
+    li.innerHTML = `${esc(title(s[1]))}<br><small>${esc(title(s[2]))}, ${esc(s[3])} · ${s[7]} mi</small>`;
+    li.onclick = li.onkeydown = e => {
+      if (e.type !== 'click' && e.key !== 'Enter') return;
+      map.flyTo({ center: [s[6], s[5]], zoom: 14 });
+      new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map);
+    };
+    list.appendChild(li);
+  });
+}
+document.getElementById('q').oninput = e => render(e.target.value);
+render('');
+</script>
+</body>
+</html>

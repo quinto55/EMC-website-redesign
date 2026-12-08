@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Brunswick County Agricultural Fair & Expo · Walgreens ticket outlets · EMC Tickets</title>
+<link rel="icon" href="https://emctickets.com/emc-site/icons/favicon-32x32.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+  :root { --red:#d7262e; --ink:#1d1d1f; --cream:#fbf7ef; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--cream); border-bottom:3px solid var(--red); }
+  header img { height:34px; }
+  header h1 { margin:0; font-size:17px; line-height:1.2; }
+  header p { margin:2px 0 0; font-size:13px; color:#555; }
+  .count { margin-left:auto; text-align:right; }
+  .count b { display:block; font-size:28px; line-height:1; color:var(--red); }
+  .count span { font-size:12px; color:#555; }
+  main { flex:1; display:flex; min-height:0; }
+  #map { flex:1; }
+  aside { width:300px; display:flex; flex-direction:column; border-left:1px solid #ddd; background:#fff; }
+  aside input { margin:10px; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font:inherit; }
+  aside ul { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
+  aside li { padding:8px 12px; border-top:1px solid #eee; cursor:pointer; font-size:13px; }
+  aside li:hover, aside li:focus { background:#fdf0f0; outline:none; }
+  aside li small { color:#666; }
+  footer { padding:6px 16px; font-size:12px; color:#555; background:var(--cream); border-top:1px solid #e5dfd2; }
+  footer a { color:var(--red); }
+  .maplibregl-popup-content { font:13px/1.4 system-ui,sans-serif; }
+  .fairpin { width:34px; height:34px; border-radius:50%; background:var(--red); border:3px solid #fff; box-shadow:0 1px 6px rgba(0,0,0,.4); color:#fff; font:700 16px/28px system-ui; text-align:center; }
+  @media (max-width:700px) { aside { display:none; } header img { height:26px; } .count b { font-size:22px; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="https://emctickets.com/emc-site/img/emc-logo-on-light.png" alt="EMC Tickets">
+  <div>
+    <h1>Brunswick County Agricultural Fair & Expo</h1>
+    <p>Walgreens stores within 50 miles that could sell advance tickets</p>
+  </div>
+  <div class="count"><b id="n"></b><span>stores</span></div>
+</header>
+<main>
+  <div id="map" role="application" aria-label="Map of Walgreens stores near Brunswick County Agricultural Fair & Expo"></div>
+  <aside>
+    <label for="q" style="position:absolute;left:-9999px">Search stores by town or zip</label>
+    <input id="q" type="search" placeholder="Search town or zip">
+    <ul id="list"></ul>
+  </aside>
+</main>
+<footer>Prepared by <a href="https://emctickets.com/retail-partners/" target="_blank" rel="noopener">EMC Tickets</a> · Store list current as of December 2026 · Final store participation set at program launch</footer>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+const FAIR = {"name": "Brunswick County Agricultural Fair & Expo", "lat": 33.97237, "lon": -78.59337, "address": "Stump Hill Farms, 2030 Ash Little River Rd NW, Ash, NC 28420"};   // {name, lat, lon, address}
+const STORES = [["7749","852 SUNSET BLVD N","SUNSET BEACH","NC","28468",33.89641,-78.48864,8.0],["10814","601 HIGHWAY 17 N","NORTH MYRTLE BEACH","SC","29582",33.83329,-78.67394,10.7],["1051","4577 MAIN ST","SHALLOTTE","NC","28470",33.97904,-78.37688,12.4],["6687","4300 HIGHWAY 17 S","NORTH MYRTLE BEACH","SC","29582",33.80127,-78.73156,14.2],["17422","7800 N KINGS HWY","MYRTLE BEACH","SC","29572",33.76953,-78.79229,18.1],["11837","1138 SABBATH HOME RD SW","HOLDEN BEACH","NC","28462",33.92891,-78.27112,18.7],["6898","3701 N KINGS HWY","MYRTLE BEACH","SC","29577",33.71483,-78.85731,23.4],["6877","4779 HIGHWAY 501","MYRTLE BEACH","SC","29579",33.75551,-78.96553,26.1],["9898","803 N JK POWELL BLVD","WHITEVILLE","NC","28472",34.33912,-78.70854,26.2],["7154","1601 CHURCH ST","CONWAY","SC","29526",33.84634,-79.06454,28.4],["17258","5001 SOCASTEE BLVD","MYRTLE BEACH","SC","29588",33.68265,-78.99915,30.7],["2530","5098 SOUTHPORT SUPPLY RD SE","SOUTHPORT","NC","28461",33.95192,-78.04562,31.4],["13995","1110 DICK POND RD","MYRTLE BEACH","SC","29575",33.63086,-78.9632,31.7],["16170","1531 N HOWE ST","SOUTHPORT","NC","28461",33.93865,-78.02651,32.6],["6077","2872 S HIGHWAY 17","MURRELLS INLET","SC","29576",33.58635,-79.01196,35.9],["11352","1019 GRANDIFLORA DR","LELAND","NC","28451",34.21149,-78.02906,36.3],["1956","319 VILLAGE RD NE","LELAND","NC","28451",34.23555,-78.00266,38.4],["7981","1361 LAKE PARK BLVD N","CAROLINA BEACH","NC","28428",34.05011,-77.89997,40.1],["12853","5900 CAROLINA BEACH RD","WILMINGTON","NC","28412",34.12603,-77.89968,41.1],["1319","2130 S 17TH ST","WILMINGTON","NC","28401",34.20538,-77.9242,41.5],["1560","3720 S COLLEGE RD","WILMINGTON","NC","28412",34.17347,-77.89143,42.5],["6951","4521 OLEANDER DR","WILMINGTON","NC","28403",34.2106,-77.8875,43.6],["11550","4501 MARKET ST","WILMINGTON","NC","28405",34.24277,-77.89007,44.4],["15273","403 S POPLAR ST","ELIZABETHTOWN","NC","28337",34.62449,-78.6075,45.1],["21430","103 N WALNUT ST","FAIRMONT","NC","28340",34.47135,-79.13442,46.3],["17632","2401 NORTH COLLEGE ROAD","WILMINGTON","NC","28405",34.28925,-77.87148,46.7],["7919","6861 MARKET ST","WILMINGTON","NC","28405",34.26178,-77.82977,48.0],["7956","11 N CAUSEWAY RD","PAWLEYS ISLAND","SC","29585",33.43864,-79.12718,48.0]]; // [[store#, address, city, state, zip, lat, lon, miles], ...] sorted by miles
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const title = s => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+// 50-mile ring as a 96-point polygon
+const ring = Array.from({ length: 97 }, (_, i) => {
+  const a = i / 96 * 2 * Math.PI, dLat = 50 / 69.05 * Math.cos(a);
+  return [FAIR.lon + 50 / (69.17 * Math.cos(FAIR.lat * Math.PI / 180)) * Math.sin(a), FAIR.lat + dLat];
+});
+const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+const map = new maplibregl.Map({
+  container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
+  bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+  fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true }
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+map.addControl(new maplibregl.FullscreenControl());
+const popup = s => `<b>Walgreens #${esc(s[0])}</b><br>${esc(title(s[1]))}<br>${esc(title(s[2]))}, ${esc(s[3])} ${esc(s[4])}<br><small>${s[7]} miles from the fair</small>`;
+map.on('load', () => {
+  map.addSource('ring', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } } });
+  map.addLayer({ id: 'ring-fill', type: 'fill', source: 'ring', paint: { 'fill-color': '#d7262e', 'fill-opacity': .05 } });
+  map.addLayer({ id: 'ring-line', type: 'line', source: 'ring', paint: { 'line-color': '#d7262e', 'line-width': 1.5, 'line-dasharray': [3, 3] } });
+  map.addSource('stores', { type: 'geojson', data: { type: 'FeatureCollection', features: STORES.map((s, i) => ({ type: 'Feature', id: i, properties: { i }, geometry: { type: 'Point', coordinates: [s[6], s[5]] } })) } });
+  map.addLayer({ id: 'stores', type: 'circle', source: 'stores', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 12, 8], 'circle-color': '#d7262e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
+  map.on('click', 'stores', e => { const s = STORES[e.features[0].properties.i]; new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map); });
+  map.on('mouseenter', 'stores', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'stores', () => map.getCanvas().style.cursor = '');
+});
+const pin = document.createElement('div'); pin.className = 'fairpin'; pin.textContent = '★'; pin.title = FAIR.name;
+new maplibregl.Marker({ element: pin }).setLngLat([FAIR.lon, FAIR.lat])
+  .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<b>${esc(FAIR.name)}</b><br>${esc(FAIR.address)}`)).addTo(map);
+document.getElementById('n').textContent = STORES.length;
+const list = document.getElementById('list');
+function render(q) {
+  q = q.trim().toLowerCase();
+  list.innerHTML = '';
+  STORES.forEach(s => {
+    if (q && !(s[2].toLowerCase().includes(q) || s[4].startsWith(q) || s[1].toLowerCase().includes(q))) return;
+    const li = document.createElement('li');
+    li.tabIndex = 0;
+    li.innerHTML = `${esc(title(s[1]))}<br><small>${esc(title(s[2]))}, ${esc(s[3])} · ${s[7]} mi</small>`;
+    li.onclick = li.onkeydown = e => {
+      if (e.type !== 'click' && e.key !== 'Enter') return;
+      map.flyTo({ center: [s[6], s[5]], zoom: 14 });
+      new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map);
+    };
+    list.appendChild(li);
+  });
+}
+document.getElementById('q').oninput = e => render(e.target.value);
+render('');
+</script>
+</body>
+</html>

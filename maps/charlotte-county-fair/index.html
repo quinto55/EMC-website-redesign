@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Charlotte County Fair · Walgreens ticket outlets · EMC Tickets</title>
+<link rel="icon" href="https://emctickets.com/emc-site/icons/favicon-32x32.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+  :root { --red:#d7262e; --ink:#1d1d1f; --cream:#fbf7ef; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--cream); border-bottom:3px solid var(--red); }
+  header img { height:34px; }
+  header h1 { margin:0; font-size:17px; line-height:1.2; }
+  header p { margin:2px 0 0; font-size:13px; color:#555; }
+  .count { margin-left:auto; text-align:right; }
+  .count b { display:block; font-size:28px; line-height:1; color:var(--red); }
+  .count span { font-size:12px; color:#555; }
+  main { flex:1; display:flex; min-height:0; }
+  #map { flex:1; }
+  aside { width:300px; display:flex; flex-direction:column; border-left:1px solid #ddd; background:#fff; }
+  aside input { margin:10px; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font:inherit; }
+  aside ul { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
+  aside li { padding:8px 12px; border-top:1px solid #eee; cursor:pointer; font-size:13px; }
+  aside li:hover, aside li:focus { background:#fdf0f0; outline:none; }
+  aside li small { color:#666; }
+  footer { padding:6px 16px; font-size:12px; color:#555; background:var(--cream); border-top:1px solid #e5dfd2; }
+  footer a { color:var(--red); }
+  .maplibregl-popup-content { font:13px/1.4 system-ui,sans-serif; }
+  .fairpin { width:34px; height:34px; border-radius:50%; background:var(--red); border:3px solid #fff; box-shadow:0 1px 6px rgba(0,0,0,.4); color:#fff; font:700 16px/28px system-ui; text-align:center; }
+  @media (max-width:700px) { aside { display:none; } header img { height:26px; } .count b { font-size:22px; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="https://emctickets.com/emc-site/img/emc-logo-on-light.png" alt="EMC Tickets">
+  <div>
+    <h1>Charlotte County Fair</h1>
+    <p>Walgreens stores within 50 miles that could sell advance tickets</p>
+  </div>
+  <div class="count"><b id="n"></b><span>stores</span></div>
+</header>
+<main>
+  <div id="map" role="application" aria-label="Map of Walgreens stores near Charlotte County Fair"></div>
+  <aside>
+    <label for="q" style="position:absolute;left:-9999px">Search stores by town or zip</label>
+    <input id="q" type="search" placeholder="Search town or zip">
+    <ul id="list"></ul>
+  </aside>
+</main>
+<footer>Prepared by <a href="https://emctickets.com/retail-partners/" target="_blank" rel="noopener">EMC Tickets</a> · Store list current as of December 2026 · Final store participation set at program launch</footer>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+const FAIR = {"name": "Charlotte County Fair", "lat": 27.00082, "lon": -82.18199, "address": "2333 El Jobean Rd, Port Charlotte, FL 33948"};   // {name, lat, lon, address}
+const STORES = [["7875","1800 TAMIAMI TRL","PORT CHARLOTTE","FL","33948",27.00726,-82.13373,3.0],["6164","15180 TAMIAMI TRL","NORTH PORT","FL","34287",27.03559,-82.2127,3.1],["12698","3001 TAMIAMI TRL","PORT CHARLOTTE","FL","33952",26.98722,-82.10697,4.7],["9317","1009 N SUMTER BLVD","NORTH PORT","FL","34286",27.07106,-82.20897,5.1],["10145","1063 N TOLEDO BLADE BLVD","NORTH PORT","FL","34288",27.07516,-82.15574,5.4],["4799","22449 EDGEWATER DR","PORT CHARLOTTE","FL","33980",26.96426,-82.07502,7.1],["5016","1930 KINGS HWY","PORT CHARLOTTE","FL","33980",27.00607,-82.05436,7.9],["7496","2940 S MCCALL RD","ENGLEWOOD","FL","34224",26.93469,-82.31043,9.1],["5859","15 S INDIANA AVE","ENGLEWOOD","FL","34223",26.96139,-82.35298,10.9],["5017","3795 TAMIAMI TRL","PUNTA GORDA","FL","33950",26.89585,-82.02819,11.9],["12392","4105 POINTE PLAZA BLVD","VENICE","FL","34293",27.05067,-82.39947,13.8],["4033","1490 US HIGHWAY 41 BYP S","VENICE","FL","34285",27.08225,-82.42564,16.0],["7078","1405 E VENICE AVE","VENICE","FL","34292",27.09963,-82.41708,16.0],["11487","391 TAMIAMI TRL S","VENICE","FL","34285",27.09435,-82.44426,17.4],["11787","1120 TAMIAMI TRL N","NOKOMIS","FL","34275",27.15175,-82.42257,18.1],["15260","3860 CENTRAL SARASOTA PKWY","SARASOTA","FL","34238",27.23579,-82.47054,24.1],["5660","5281 CLARK RD","SARASOTA","FL","34233",27.26926,-82.46342,25.4],["10670","17970 N TAMIAMI TRL","NORTH FORT MYERS","FL","33903",26.72367,-81.90576,25.6],["10668","2575 NE HIGHWAY 70","ARCADIA","FL","34266",27.20884,-81.8336,25.8],["5575","5800 BEE RIDGE RD","SARASOTA","FL","34233",27.29881,-82.45496,26.6],["10829","611 BURNT STORE RD S","CAPE CORAL","FL","33991",26.63759,-82.03981,26.6],["7465","16000 N CLEVELAND AVE","NORTH FORT MYERS","FL","33903",26.69689,-81.90054,27.2],["5856","4 NE PINE ISLAND RD","CAPE CORAL","FL","33909",26.65219,-81.97374,27.3],["3606","6465 S TAMIAMI TRL","SARASOTA","FL","34231",27.26106,-82.52303,27.6],["3332","3601 BEE RIDGE RD","SARASOTA","FL","34233",27.29884,-82.4975,28.3],["3355","6 DEL PRADO BLVD N","CAPE CORAL","FL","33909",26.65204,-81.9412,28.3],["10179","6370 BAYSHORE RD","NORTH FORT MYERS","FL","33917",26.69795,-81.85169,29.2],["4979","3901 S TAMIAMI TRL","SARASOTA","FL","34231",27.29877,-82.53046,29.7],["21571","7270 UNIVERSITY PKWY","SARASOTA","FL","34240",27.38659,-82.39492,29.7],["7028","1606 DEL PRADO BLVD S","CAPE CORAL","FL","33990",26.62224,-81.94092,30.1],["3264","1224 S TAMIAMI TRL","SARASOTA","FL","34239",27.32263,-82.52979,30.8],["3753","2710 DEL PRADO BLVD S","CAPE CORAL","FL","33904",26.60205,-81.94151,31.3],["6135","8315 MARKET ST","LAKEWOOD RANCH","FL","34202",27.39104,-82.44164,31.3],["2085","1700 N LOCKWOOD RIDGE RD","SARASOTA","FL","34234",27.353,-82.50562,31.4],["3628","4204 PALM BEACH BLVD","FORT MYERS","FL","33905",26.66729,-81.82843,31.7],["3830","1947 FRUITVILLE RD","SARASOTA","FL","34236",27.33888,-82.5317,31.7],["7029","2409 SANTA BARBARA BLVD","CAPE CORAL","FL","33914",26.55944,-82.02422,32.0],["4645","1534 CAPE CORAL PKWY W","CAPE CORAL","FL","33914",26.5626,-82.00558,32.2],["12102","14415 ARBOR GREEN TRL","LAKEWOOD RANCH","FL","34202",27.43141,-82.39727,32.6],["2941","3593 CLEVELAND AVE","FORT MYERS","FL","33901",26.61148,-81.87189,33.0],["15136","805 CAPE CORAL PKWY E","CAPE CORAL","FL","33904",26.56283,-81.95764,33.3],["2083","3155 UNIVERSITY PKWY","SARASOTA","FL","34243",27.38905,-82.50665,33.4],["3099","1525 COLONIAL BLVD","FORT MYERS","FL","33907",26.59688,-81.88504,33.4],["9627","12041 PALM BEACH BLVD","FORT MYERS","FL","33905",26.66773,-81.76395,34.6],["6473","13551 MCGREGOR BLVD","FORT MYERS","FL","33919",26.54501,-81.9145,35.6],["4004","12749 S CLEVELAND AVE","FORT MYERS","FL","33907",26.55668,-81.8716,36.2],["10964","10672 COLONIAL BLVD","FORT MYERS","FL","33913",26.61278,-81.78,36.5],["3356","15601 SAN CARLOS BLVD","FORT MYERS","FL","33908",26.51584,-81.94369,36.6],["9980","1455 UPPER MANATEE RIVER RD","BRADENTON","FL","34212",27.49382,-82.4061,36.7],["7085","6790 DANIELS PKWY","FORT MYERS","FL","33912",26.54647,-81.84343,37.7],["6913","15900 SUMMERLIN RD","FORT MYERS","FL","33908",26.5117,-81.90186,38.0],["4282","1504 53RD AVE E","BRADENTON","FL","34203",27.44757,-82.54572,38.1],["9219","17065 PINE RIDGE RD","FORT MYERS BEACH","FL","33931",26.49342,-81.935,38.2],["3963","6003 14TH ST W","BRADENTON","FL","34207",27.43474,-82.5754,38.5],["12722","9150 KINGS CROSSING RD","FORT MYERS","FL","33912",26.54811,-81.80314,39.0],["4841","4210 E STATE ROAD 64","BRADENTON","FL","34208",27.49836,-82.51316,39.9],["5641","3425 53RD AVE W","BRADENTON","FL","34210",27.44789,-82.5961,40.0],["4379","4320 26TH ST W","BRADENTON","FL","34205",27.46304,-82.58767,40.5],["7106","5896 CORTEZ RD W","BRADENTON","FL","34210",27.46268,-82.62035,41.8],["6515","5945 US HIGHWAY 301 N","ELLENTON","FL","34222",27.53896,-82.50703,42.2],["3613","4220 MANATEE AVE W","BRADENTON","FL","34205",27.49588,-82.60321,42.9],["11535","3501 UNIQUE CIR","FORT MYERS","FL","33908",26.46182,-81.82933,43.1],["4812","930 8TH AVE W","PALMETTO","FL","34221",27.52068,-82.57288,43.2],["6071","38 HOMESTEAD RD N","LEHIGH ACRES","FL","33936",26.60128,-81.64365,43.2],["9298","21950 S TAMIAMI TRL","ESTERO","FL","33928",26.42101,-81.8117,46.1],["13850","3200 E BAY DR","HOLMES BEACH","FL","34217",27.49135,-82.70736,46.8],["6499","25091 S TAMIAMI TRL","BONITA SPRINGS","FL","34134",26.37256,-81.80769,49.2]]; // [[store#, address, city, state, zip, lat, lon, miles], ...] sorted by miles
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const title = s => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+// 50-mile ring as a 96-point polygon
+const ring = Array.from({ length: 97 }, (_, i) => {
+  const a = i / 96 * 2 * Math.PI, dLat = 50 / 69.05 * Math.cos(a);
+  return [FAIR.lon + 50 / (69.17 * Math.cos(FAIR.lat * Math.PI / 180)) * Math.sin(a), FAIR.lat + dLat];
+});
+const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+const map = new maplibregl.Map({
+  container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
+  bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+  fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true }
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+map.addControl(new maplibregl.FullscreenControl());
+const popup = s => `<b>Walgreens #${esc(s[0])}</b><br>${esc(title(s[1]))}<br>${esc(title(s[2]))}, ${esc(s[3])} ${esc(s[4])}<br><small>${s[7]} miles from the fair</small>`;
+map.on('load', () => {
+  map.addSource('ring', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } } });
+  map.addLayer({ id: 'ring-fill', type: 'fill', source: 'ring', paint: { 'fill-color': '#d7262e', 'fill-opacity': .05 } });
+  map.addLayer({ id: 'ring-line', type: 'line', source: 'ring', paint: { 'line-color': '#d7262e', 'line-width': 1.5, 'line-dasharray': [3, 3] } });
+  map.addSource('stores', { type: 'geojson', data: { type: 'FeatureCollection', features: STORES.map((s, i) => ({ type: 'Feature', id: i, properties: { i }, geometry: { type: 'Point', coordinates: [s[6], s[5]] } })) } });
+  map.addLayer({ id: 'stores', type: 'circle', source: 'stores', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 12, 8], 'circle-color': '#d7262e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
+  map.on('click', 'stores', e => { const s = STORES[e.features[0].properties.i]; new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map); });
+  map.on('mouseenter', 'stores', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'stores', () => map.getCanvas().style.cursor = '');
+});
+const pin = document.createElement('div'); pin.className = 'fairpin'; pin.textContent = '★'; pin.title = FAIR.name;
+new maplibregl.Marker({ element: pin }).setLngLat([FAIR.lon, FAIR.lat])
+  .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<b>${esc(FAIR.name)}</b><br>${esc(FAIR.address)}`)).addTo(map);
+document.getElementById('n').textContent = STORES.length;
+const list = document.getElementById('list');
+function render(q) {
+  q = q.trim().toLowerCase();
+  list.innerHTML = '';
+  STORES.forEach(s => {
+    if (q && !(s[2].toLowerCase().includes(q) || s[4].startsWith(q) || s[1].toLowerCase().includes(q))) return;
+    const li = document.createElement('li');
+    li.tabIndex = 0;
+    li.innerHTML = `${esc(title(s[1]))}<br><small>${esc(title(s[2]))}, ${esc(s[3])} · ${s[7]} mi</small>`;
+    li.onclick = li.onkeydown = e => {
+      if (e.type !== 'click' && e.key !== 'Enter') return;
+      map.flyTo({ center: [s[6], s[5]], zoom: 14 });
+      new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map);
+    };
+    list.appendChild(li);
+  });
+}
+document.getElementById('q').oninput = e => render(e.target.value);
+render('');
+</script>
+</body>
+</html>

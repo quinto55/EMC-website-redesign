@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Schaghticoke Fair · Walgreens ticket outlets · EMC Tickets</title>
+<link rel="icon" href="https://emctickets.com/emc-site/icons/favicon-32x32.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+  :root { --red:#d7262e; --ink:#1d1d1f; --cream:#fbf7ef; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--cream); border-bottom:3px solid var(--red); }
+  header img { height:34px; }
+  header h1 { margin:0; font-size:17px; line-height:1.2; }
+  header p { margin:2px 0 0; font-size:13px; color:#555; }
+  .count { margin-left:auto; text-align:right; }
+  .count b { display:block; font-size:28px; line-height:1; color:var(--red); }
+  .count span { font-size:12px; color:#555; }
+  main { flex:1; display:flex; min-height:0; }
+  #map { flex:1; }
+  aside { width:300px; display:flex; flex-direction:column; border-left:1px solid #ddd; background:#fff; }
+  aside input { margin:10px; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font:inherit; }
+  aside ul { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
+  aside li { padding:8px 12px; border-top:1px solid #eee; cursor:pointer; font-size:13px; }
+  aside li:hover, aside li:focus { background:#fdf0f0; outline:none; }
+  aside li small { color:#666; }
+  footer { padding:6px 16px; font-size:12px; color:#555; background:var(--cream); border-top:1px solid #e5dfd2; }
+  footer a { color:var(--red); }
+  .maplibregl-popup-content { font:13px/1.4 system-ui,sans-serif; }
+  .fairpin { width:34px; height:34px; border-radius:50%; background:var(--red); border:3px solid #fff; box-shadow:0 1px 6px rgba(0,0,0,.4); color:#fff; font:700 16px/28px system-ui; text-align:center; }
+  @media (max-width:700px) { aside { display:none; } header img { height:26px; } .count b { font-size:22px; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="https://emctickets.com/emc-site/img/emc-logo-on-light.png" alt="EMC Tickets">
+  <div>
+    <h1>Schaghticoke Fair</h1>
+    <p>Walgreens stores within 50 miles that could sell advance tickets</p>
+  </div>
+  <div class="count"><b id="n"></b><span>stores</span></div>
+</header>
+<main>
+  <div id="map" role="application" aria-label="Map of Walgreens stores near Schaghticoke Fair"></div>
+  <aside>
+    <label for="q" style="position:absolute;left:-9999px">Search stores by town or zip</label>
+    <input id="q" type="search" placeholder="Search town or zip">
+    <ul id="list"></ul>
+  </aside>
+</main>
+<footer>Prepared by <a href="https://emctickets.com/retail-partners/" target="_blank" rel="noopener">EMC Tickets</a> · Store list current as of December 2026 · Final store participation set at program launch</footer>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+const FAIR = {"name": "Schaghticoke Fair", "lat": 42.90725, "lon": -73.58894, "address": "69 Stillwater Bridge Rd, Schaghticoke, NY 12154"};   // {name, lat, lon, address}
+const STORES = [["19732","4 MAIN ST","SCHAGHTICOKE","NY","12154",42.90703,-73.58503,0.2],["19462","41 PARK PLZ","MECHANICVILLE","NY","12118",42.90244,-73.69353,5.3],["19635","869 2ND AVE","TROY","NY","12182",42.78675,-73.67174,9.3],["12690","121 OLD ROUTE 146","HALFMOON","NY","12065",42.85228,-73.7856,10.7],["19882","27 ROUND LAKE RD","BALLSTON LAKE","NY","12019",42.93533,-73.80977,11.3],["10548","549 HOOSICK ST","TROY","NY","12180",42.73966,-73.65828,12.1],["19764","22 MAIN ST","HOOSICK FALLS","NY","12090",42.90063,-73.35052,12.1],["19787","933 LOUDON RD","LATHAM","NY","12110",42.76469,-73.75507,13.0],["19948","1901 2ND AVE","WATERVLIET","NY","12189",42.73015,-73.70158,13.5],["18207","2 N PARK ST","CAMBRIDGE","NY","12816",43.02782,-73.37611,13.6],["10384","3020 ROUTE 50","SARATOGA SPRINGS","NY","12866",43.10583,-73.74029,15.7],["17722","90 WEST AVE","SARATOGA SPRINGS","NY","12866",43.07944,-73.80375,16.1],["19884","463 ALBANY SHAKER RD","LOUDONVILLE","NY","12211",42.70586,-73.77658,16.9],["9154","1850 CENTRAL AVE","COLONIE","NY","12205",42.73244,-73.84985,17.9],["19091","1203 EASTERN AVE","SCHENECTADY","NY","12308",42.80756,-73.91448,17.9],["17856","4357 NY HIGHWAY 150","WEST SAND LAKE","NY","12196",42.6428,-73.60829,18.3],["17631","194 NORTH STREET","BENNINGTON","VT","05201",42.88164,-73.19707,19.9],["9971","41 HOLLAND AVE","ALBANY","NY","12208",42.64741,-73.77263,20.2],["19535","305 COLUMBIA ST","RENSSELAER","NY","12144",42.63651,-73.74742,20.4],["9153","2061 WESTERN AVE","GUILDERLAND","NY","12084",42.69767,-73.88813,21.0],["19611","957 CURRY RD","ROTTERDAM","NY","12306",42.78686,-73.97143,21.1],["17434","614 COLUMBIA TPKE","EAST GREENBUSH","NY","12061",42.59709,-73.7083,22.3],["19856","1645 COLUMBIA TPKE","CASTLETON","NY","12033",42.56857,-73.68474,23.9],["18016","212 MAIN ST","WILLIAMSTOWN","MA","01267",42.70199,-73.18447,24.9],["19911","1 PALMER AVE","CORINTH","NY","12822",43.24443,-73.83157,26.3],["17860","94 MAIN ST","SOUTH GLENS FALLS","NY","12803",43.2992,-73.63539,27.2],["12733","202 BROAD ST","GLENS FALLS","NY","12801",43.30304,-73.66131,27.6],["17365","3739 BURGOYNE AVE","HUDSON FALLS","NY","12839",43.3184,-73.57082,28.4],["19426","724 GLEN ST","QUEENSBURY","NY","12804",43.33729,-73.68266,30.1],["10747","4999 STATE HIGHWAY 30","AMSTERDAM","NY","12010",42.95858,-74.18569,30.4],["19038","21 COLUMBIA ST","ADAMS","MA","01220",42.62658,-73.11769,30.8],["18020","4993 MAIN ST STE A","MANCHESTER CENTER","VT","05255",43.17755,-73.0547,32.8],["19328","2160 STATE ROUTE 9","LAKE GEORGE","NY","12845",43.40933,-73.71083,35.2],["17226","501 NORTH ST","PITTSFIELD","MA","01201",42.45589,-73.25165,35.6],["18122","37 CHESHIRE RD","PITTSFIELD","MA","01201",42.46931,-73.20382,36.0],["17637","180 ELM ST STE J","PITTSFIELD","MA","01201",42.44391,-73.23833,36.6],["17379","107 E MAIN ST","WILMINGTON","VT","05363",42.86523,-72.86183,36.9],["17461","212 N MAIN ST","NORTHVILLE","NY","12134",43.22782,-74.17279,36.9],["17717","116 QUAKER ST","GRANVILLE","NY","12832",43.39667,-73.26514,37.5],["18978","15 COLEMAN ST","CHATHAM","NY","12037",42.35574,-73.59867,38.1],["10752","222 5TH AVE EXT","GLOVERSVILLE","NY","12078",43.05947,-74.32342,38.6],["18296","147 N COMRIE AVE","JOHNSTOWN","NY","12095",43.01236,-74.36067,39.7],["18980","5 GARLAND LN","GREENVILLE","NY","12083",42.42602,-74.01743,39.7],["19689","3864 MAIN ST","WARRENSBURG","NY","12885",43.4967,-73.77587,41.8],["19088","25 PARK ST","LEE","MA","01238",42.30426,-73.24744,45.1],["17466","173 FAIRVIEW AVE","HUDSON","NY","12534",42.2578,-73.76625,45.8],["17492","9 E GRAND ST","PALATINE BRIDGE","NY","13428",42.91108,-74.57438,49.9]]; // [[store#, address, city, state, zip, lat, lon, miles], ...] sorted by miles
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const title = s => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+// 50-mile ring as a 96-point polygon
+const ring = Array.from({ length: 97 }, (_, i) => {
+  const a = i / 96 * 2 * Math.PI, dLat = 50 / 69.05 * Math.cos(a);
+  return [FAIR.lon + 50 / (69.17 * Math.cos(FAIR.lat * Math.PI / 180)) * Math.sin(a), FAIR.lat + dLat];
+});
+const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+const map = new maplibregl.Map({
+  container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
+  bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+  fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true }
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+map.addControl(new maplibregl.FullscreenControl());
+const popup = s => `<b>Walgreens #${esc(s[0])}</b><br>${esc(title(s[1]))}<br>${esc(title(s[2]))}, ${esc(s[3])} ${esc(s[4])}<br><small>${s[7]} miles from the fair</small>`;
+map.on('load', () => {
+  map.addSource('ring', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } } });
+  map.addLayer({ id: 'ring-fill', type: 'fill', source: 'ring', paint: { 'fill-color': '#d7262e', 'fill-opacity': .05 } });
+  map.addLayer({ id: 'ring-line', type: 'line', source: 'ring', paint: { 'line-color': '#d7262e', 'line-width': 1.5, 'line-dasharray': [3, 3] } });
+  map.addSource('stores', { type: 'geojson', data: { type: 'FeatureCollection', features: STORES.map((s, i) => ({ type: 'Feature', id: i, properties: { i }, geometry: { type: 'Point', coordinates: [s[6], s[5]] } })) } });
+  map.addLayer({ id: 'stores', type: 'circle', source: 'stores', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 12, 8], 'circle-color': '#d7262e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
+  map.on('click', 'stores', e => { const s = STORES[e.features[0].properties.i]; new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map); });
+  map.on('mouseenter', 'stores', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'stores', () => map.getCanvas().style.cursor = '');
+});
+const pin = document.createElement('div'); pin.className = 'fairpin'; pin.textContent = '★'; pin.title = FAIR.name;
+new maplibregl.Marker({ element: pin }).setLngLat([FAIR.lon, FAIR.lat])
+  .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<b>${esc(FAIR.name)}</b><br>${esc(FAIR.address)}`)).addTo(map);
+document.getElementById('n').textContent = STORES.length;
+const list = document.getElementById('list');
+function render(q) {
+  q = q.trim().toLowerCase();
+  list.innerHTML = '';
+  STORES.forEach(s => {
+    if (q && !(s[2].toLowerCase().includes(q) || s[4].startsWith(q) || s[1].toLowerCase().includes(q))) return;
+    const li = document.createElement('li');
+    li.tabIndex = 0;
+    li.innerHTML = `${esc(title(s[1]))}<br><small>${esc(title(s[2]))}, ${esc(s[3])} · ${s[7]} mi</small>`;
+    li.onclick = li.onkeydown = e => {
+      if (e.type !== 'click' && e.key !== 'Enter') return;
+      map.flyTo({ center: [s[6], s[5]], zoom: 14 });
+      new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map);
+    };
+    list.appendChild(li);
+  });
+}
+document.getElementById('q').oninput = e => render(e.target.value);
+render('');
+</script>
+</body>
+</html>

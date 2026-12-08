@@ -8,4 +8,6 @@ rm -rf dist-cf
 cp -r dist-host dist-cf
 rm dist-cf/emc-site/.htaccess
 cp deploy/cloudflare/_headers dist-cf/_headers
+# Walgreens store maps for fair prospects (built in ~/projects/emc-walgreens-outreach, copied in as-is).
+cp -r maps dist-cf/maps
 echo "Cloudflare build ready: dist-cf/ ($(find dist-cf -type f | wc -l | tr -d ' ') files)"

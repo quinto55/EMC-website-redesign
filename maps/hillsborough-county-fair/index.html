@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Hillsborough County Fair · Walgreens ticket outlets · EMC Tickets</title>
+<link rel="icon" href="https://emctickets.com/emc-site/icons/favicon-32x32.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+  :root { --red:#d7262e; --ink:#1d1d1f; --cream:#fbf7ef; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--cream); border-bottom:3px solid var(--red); }
+  header img { height:34px; }
+  header h1 { margin:0; font-size:17px; line-height:1.2; }
+  header p { margin:2px 0 0; font-size:13px; color:#555; }
+  .count { margin-left:auto; text-align:right; }
+  .count b { display:block; font-size:28px; line-height:1; color:var(--red); }
+  .count span { font-size:12px; color:#555; }
+  main { flex:1; display:flex; min-height:0; }
+  #map { flex:1; }
+  aside { width:300px; display:flex; flex-direction:column; border-left:1px solid #ddd; background:#fff; }
+  aside input { margin:10px; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font:inherit; }
+  aside ul { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
+  aside li { padding:8px 12px; border-top:1px solid #eee; cursor:pointer; font-size:13px; }
+  aside li:hover, aside li:focus { background:#fdf0f0; outline:none; }
+  aside li small { color:#666; }
+  footer { padding:6px 16px; font-size:12px; color:#555; background:var(--cream); border-top:1px solid #e5dfd2; }
+  footer a { color:var(--red); }
+  .maplibregl-popup-content { font:13px/1.4 system-ui,sans-serif; }
+  .fairpin { width:34px; height:34px; border-radius:50%; background:var(--red); border:3px solid #fff; box-shadow:0 1px 6px rgba(0,0,0,.4); color:#fff; font:700 16px/28px system-ui; text-align:center; }
+  @media (max-width:700px) { aside { display:none; } header img { height:26px; } .count b { font-size:22px; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="https://emctickets.com/emc-site/img/emc-logo-on-light.png" alt="EMC Tickets">
+  <div>
+    <h1>Hillsborough County Fair</h1>
+    <p>Walgreens stores within 50 miles that could sell advance tickets</p>
+  </div>
+  <div class="count"><b id="n"></b><span>stores</span></div>
+</header>
+<main>
+  <div id="map" role="application" aria-label="Map of Walgreens stores near Hillsborough County Fair"></div>
+  <aside>
+    <label for="q" style="position:absolute;left:-9999px">Search stores by town or zip</label>
+    <input id="q" type="search" placeholder="Search town or zip">
+    <ul id="list"></ul>
+  </aside>
+</main>
+<footer>Prepared by <a href="https://emctickets.com/retail-partners/" target="_blank" rel="noopener">EMC Tickets</a> · Store list current as of December 2026 · Final store participation set at program launch</footer>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+const FAIR = {"name": "Hillsborough County Fair", "lat": 27.9401, "lon": -82.20297, "address": "215 Sydney Washer Rd, Dover, FL 33527"};   // {name, lat, lon, address}
+const STORES = [["7010","2110 E STATE ROAD 60","VALRICO","FL","33594",27.93796,-82.25255,3.0],["6860","3405 LITHIA PINECREST RD","VALRICO","FL","33596",27.89353,-82.24363,4.1],["6751","514 E WINDHORST RD","BRANDON","FL","33510",27.95973,-82.27907,4.8],["4962","128 E BRANDON BLVD","BRANDON","FL","33511",27.9378,-82.28539,5.0],["4034","1011 BLOOMINGDALE AVE","VALRICO","FL","33596",27.89356,-82.2689,5.2],["10484","5605 FISHHAWK CROSSING BLVD","LITHIA","FL","33547",27.85415,-82.20731,5.9],["1934","1802 JAMES L REDMAN PKWY","PLANT CITY","FL","33563",27.99636,-82.12143,6.3],["4523","930 PROVIDENCE RD","BRANDON","FL","33511",27.90302,-82.29787,6.3],["6732","2102 W BAKER ST","PLANT CITY","FL","33563",28.01842,-82.14106,6.6],["6029","11115 E DR MARTIN LUTHER KING JR BLVD","SEFFNER","FL","33584",27.98141,-82.31239,7.3],["7105","11010 BLOOMINGDALE AVE","RIVERVIEW","FL","33578",27.89366,-82.3199,7.8],["2887","1001 S 78TH ST","TAMPA","FL","33619",27.94088,-82.3687,10.1],["9475","10624 GIBSONTON DR","RIVERVIEW","FL","33578",27.86111,-82.35506,10.8],["9297","10427 BIG BEND RD","RIVERVIEW","FL","33578",27.79184,-82.3361,13.1],["4573","9202 N 56TH ST","TEMPLE TERRACE","FL","33617",28.03351,-82.39354,13.3],["5327","6985 S FLORIDA AVE","LAKELAND","FL","33813",27.94358,-81.97345,14.0],["3459","2117 E HILLSBOROUGH AVE","TAMPA","FL","33610",27.99601,-82.43561,14.7],["4700","4340 S FLORIDA AVE","LAKELAND","FL","33813",27.98563,-81.95581,15.4],["5451","315 W PLATT ST","TAMPA","FL","33606",27.94172,-82.463,15.9],["9573","3120 KATHLEEN RD","LAKELAND","FL","33810",28.08092,-81.99451,16.0],["5657","101 ARIANA ST","LAKELAND","FL","33803",28.02597,-81.95718,16.1],["12673","2916 E FLETCHER AVE","TAMPA","FL","33612",28.06929,-82.42711,16.3],["3145","1860 E FOWLER AVE","TAMPA","FL","33612",28.05457,-82.43905,16.4],["5437","17511 BRUCE B DOWNS BLVD","TAMPA","FL","33647",28.12767,-82.36836,16.4],["3093","311 E MEMORIAL BLVD","LAKELAND","FL","33801",28.05492,-81.95514,17.1],["5979","6210 LAKELAND HIGHLANDS RD","LAKELAND","FL","33813",27.95253,-81.92352,17.1],["6611","1704 W HILLSBOROUGH AVE","TAMPA","FL","33603",27.99595,-82.47639,17.1],["3351","6818 N ARMENIA AVE","TAMPA","FL","33604",28.0095,-82.48443,17.8],["5212","4445 US HIGHWAY 98 N","LAKELAND","FL","33809",28.09996,-81.97356,17.8],["7815","3016 W GANDY BLVD","TAMPA","FL","33611",27.89361,-82.4927,18.0],["7177","705 N PEBBLE BEACH BLVD","SUN CITY CENTER","FL","33573",27.71269,-82.35183,18.2],["15129","3518 HENDERSON BLVD","TAMPA","FL","33609",27.93845,-82.50074,18.2],["2818","2199 W BUSCH BLVD","TAMPA","FL","33612",28.03351,-82.48407,18.3],["1925","13317 N BOULEVARD","TAMPA","FL","33612",28.06824,-82.46747,18.4],["7569","20741 BRUCE B DOWNS BLVD","TAMPA","FL","33647",28.17058,-82.35363,18.4],["13031","3863 S DALE MABRY HWY","TAMPA","FL","33611",27.90735,-82.50622,18.7],["5854","6730 US HIGHWAY 98 N","LAKELAND","FL","33809",28.12931,-81.97376,19.1],["3863","4141 W HILLSBOROUGH AVE","TAMPA","FL","33614",27.99612,-82.51222,19.3],["4399","2425 US HIGHWAY 92 E","LAKELAND","FL","33801",28.04776,-81.9096,19.4],["3743","4651 W KENNEDY BLVD","TAMPA","FL","33609",27.9449,-82.52331,19.6],["3744","4738 W GANDY BLVD","TAMPA","FL","33611",27.89334,-82.52558,20.0],["11790","36515 STATE ROAD 54","ZEPHYRHILLS","FL","33541",28.22999,-82.21313,20.0],["15236","13130 N DALE MABRY HWY","TAMPA","FL","33618",28.06624,-82.50519,20.4],["13824","18511 N US HIGHWAY 41","LUTZ","FL","33549",28.14069,-82.44972,20.5],["5855","410 OLD POLK CITY RD","LAKELAND","FL","33809",28.12866,-81.9384,20.7],["2975","15602 N DALE MABRY HWY","TAMPA","FL","33618",28.09383,-82.50241,21.1],["5604","6429 GALL BLVD","ZEPHYRHILLS","FL","33542",28.25105,-82.18831,21.5],["6192","6503 W WATERS AVE","TAMPA","FL","33634",28.02568,-82.55164,22.1],["3128","5709 GUNN HWY","TAMPA","FL","33625",28.06148,-82.54209,22.3],["6494","22829 STATE ROAD 54","LAND O LAKES","FL","34639",28.18616,-82.43903,22.3],["13797","395 E VAN FLEET DR","BARTOW","FL","33830",27.90385,-81.8406,22.3],["6412","28115 WESLEY CHAPEL BLVD","WESLEY CHAPEL","FL","33543",28.23648,-82.35175,22.4],["9300","3890 VAN DYKE RD","LUTZ","FL","33548",28.12774,-82.50217,22.4],["12577","25201 WESLEY CHAPEL BLVD","LUTZ","FL","33559",28.22909,-82.37437,22.5],["6674","8706 W HILLSBOROUGH AVE","TAMPA","FL","33615",27.99671,-82.58205,23.5],["3829","8398 SHELDON RD","TAMPA","FL","33615",28.0259,-82.5831,23.9],["21458","2459 SUNLAKE BLVD","LUTZ","FL","33558",28.16534,-82.51068,24.4],["5576","7925 GUNN HWY","TAMPA","FL","33626",28.08061,-82.57823,24.9],["5695","12211 W HILLSBOROUGH AVE","TAMPA","FL","33635",28.02012,-82.62329,26.2],["2230","5420 DR MARTIN LUTHER KING JR ST N","ST PETERSBURG","FL","33703",27.81706,-82.61975,26.8],["4023","501 HAVENDALE BLVD","AUBURNDALE","FL","33823",28.05387,-81.77604,27.2],["7827","7610 4TH ST N","SAINT PETERSBURG","FL","33702",27.84178,-82.63877,27.5],["15519","10801 ROOSEVELT BLVD N","SAINT PETERSBURG","FL","33716",27.87065,-82.64783,27.6],["10398","13911 NINE EAGLES DR","TAMPA","FL","33626",28.07177,-82.63156,27.7],["9031","3851 4TH ST N","ST PETERSBURG","FL","33703",27.80717,-82.63854,28.1],["4811","12807 US HIGHWAY 301","DADE CITY","FL","33525",28.34771,-82.18763,28.2],["2918","875 DR MARTIN LUTHER KING JR ST N","ST PETERSBURG","FL","33701",27.77079,-82.63281,28.7],["7806","805 HAVENDALE BLVD NW","WINTER HAVEN","FL","33881",28.04405,-81.73511,29.4],["4005","705 1ST ST S","WINTER HAVEN","FL","33880",28.01483,-81.72685,29.5],["4480","3770 TAMPA RD","OLDSMAR","FL","34677",28.04377,-82.6787,29.9],["11246","7827 LAND O LAKES BLVD","LAND O LAKES","FL","34638",28.29311,-82.49056,30.0],["3597","3700 34TH ST N","ST PETERSBURG","FL","33713",27.8056,-82.67959,30.6],["9688","1701 N MCMULLEN BOOTH RD","CLEARWATER","FL","33759",27.98283,-82.70891,31.0],["6786","7751 49TH ST N","PINELLAS PARK","FL","33781",27.84239,-82.69995,31.1],["6608","2991 ROOSEVELT BLVD","CLEARWATER","FL","33760",27.91612,-82.71389,31.2],["15394","2495 N MCMULLEN BOOTH RD","CLEARWATER","FL","33759",28.01193,-82.70878,31.3],["5328","5545 CYPRESS GARDENS BLVD","WINTER HAVEN","FL","33884",27.99657,-81.68887,31.6],["1189","3420 E LAKE RD","PALM HARBOR","FL","34685",28.06283,-82.70605,31.8],["12885","2495 SANDY POINT RD","PALM HARBOR","FL","34685",28.09052,-82.70004,32.1],["3951","900 49TH ST N","ST PETERSBURG","FL","33710",27.78095,-82.69999,32.3],["6804","5767 38TH AVE N","ST PETERSBURG","FL","33710",27.80644,-82.71172,32.4],["9517","10196 66TH ST N","PINELLAS PARK","FL","33782",27.86455,-82.72894,32.5],["1339","3077 54TH AVE S","ST PETERSBURG","FL","33712",27.71932,-82.67478,32.6],["6752","1841 LITTLE RD","TRINITY","FL","34655",28.18557,-82.66678,33.0],["6292","5405 66TH ST N","ST PETERSBURG","FL","33709",27.82104,-82.72842,33.1],["6293","1505 S BELCHER RD","CLEARWATER","FL","33764",27.92947,-82.74588,33.1],["9980","1455 UPPER MANATEE RIVER RD","BRADENTON","FL","34212",27.49382,-82.4061,33.2],["3555","1880 N BELCHER RD","CLEARWATER","FL","33765",27.98955,-82.74546,33.3],["6515","5945 US HIGHWAY 301 N","ELLENTON","FL","34222",27.53896,-82.50703,33.4],["13631","30280 US HIGHWAY 19 N","CLEARWATER","FL","33761",28.04723,-82.73858,33.5],["3794","5701 GULFPORT BLVD S","GULFPORT","FL","33707",27.74831,-82.7106,33.7],["4124","33670 US HIGHWAY 19 N","PALM HARBOR","FL","34684",28.07858,-82.73921,34.1],["3046","2295 E BAY DR","LARGO","FL","33771",27.9165,-82.76332,34.2],["3778","1801 GULF TO BAY BLVD","CLEARWATER","FL","33765",27.96053,-82.76254,34.2],["3428","6735 CENTRAL AVE","ST PETERSBURG","FL","33710",27.77086,-82.73061,34.3],["7931","35553 US HIGHWAY 19 N","PALM HARBOR","FL","34684",28.09523,-82.73955,34.4],["4398","1477 MAIN ST","DUNEDIN","FL","34698",28.01943,-82.76377,34.7],["4481","3994 TYRONE BLVD N","ST PETERSBURG","FL","33709",27.80809,-82.7526,34.8],["5415","5432 LITTLE RD","NEW PORT RICHEY","FL","34655",28.23747,-82.67093,35.2],["7918","5 PATRICIA AVE","DUNEDIN","FL","34698",27.99752,-82.77544,35.2],["5857","7420 STATE ROAD 54","NEW PORT RICHEY","FL","34653",28.21699,-82.69222,35.4],["11190","24170 HWY 27","LAKE WALES","FL","33859",27.95937,-81.62346,35.4],["3471","1604 S MISSOURI AVE","CLEARWATER","FL","33756",27.93955,-82.78746,35.7],["7651","10697 ULMERTON RD","LARGO","FL","33771",27.8947,-82.787,35.8],["4841","4210 E STATE ROAD 64","BRADENTON","FL","34208",27.49836,-82.51316,35.9],["3556","10121 SEMINOLE BLVD","SEMINOLE","FL","33772",27.86455,-82.78698,36.0],["4263","2598 BAYSHORE BLVD","DUNEDIN","FL","34698",28.04941,-82.78038,36.0],["2524","337 75TH AVE","ST PETE BEACH","FL","33706",27.74332,-82.74965,36.1],["5661","4401 GULF BLVD","ST PETE BEACH","FL","33706",27.71877,-82.73922,36.2],["3988","10563 PARK BLVD","SEMINOLE","FL","33772",27.83961,-82.786,36.3],["5326","800 W BAY DR","LARGO","FL","33770",27.91681,-82.79769,36.3],["15518","703 COURT ST","CLEARWATER","FL","33756",27.96188,-82.7968,36.3],["4708","35800 US HWY 27 N","HAINES CITY","FL","33844",28.12105,-81.63989,36.5],["6541","605 S PINELLAS AVE","TARPON SPRINGS","FL","34689",28.14123,-82.75654,36.5],["2761","10551 GULF BLVD","TREASURE ISLAND","FL","33706",27.76781,-82.76874,36.6],["4812","930 8TH AVE W","PALMETTO","FL","34221",27.52068,-82.57288,36.8],["12102","14415 ARBOR GREEN TRL","LAKEWOOD RANCH","FL","34202",27.43141,-82.39727,37.1],["12318","2480 US HIGHWAY 19","HOLIDAY","FL","34691",28.19489,-82.73974,37.2],["6886","7020 MASSACHUSETTS AVE","NEW PORT RICHEY","FL","34653",28.25861,-82.69882,37.4],["6803","103 INDIAN ROCKS RD S","BELLEAIR BLUFFS","FL","33770",27.91688,-82.81707,37.5],["5414","9220 LITTLE RD","NEW PORT RICHEY","FL","34654",28.29035,-82.67566,37.6],["3793","4510 US HIGHWAY 19","NEW PORT RICHEY","FL","34652",28.22468,-82.73333,37.8],["15435","401 POINSETTIA AVE","CLEARWATER BEACH","FL","33767",27.97926,-82.82636,38.1],["11104","40079 HIGHWAY 27","DAVENPORT","FL","33837",28.18093,-81.63967,38.2],["5870","14004 WALSINGHAM RD","LARGO","FL","33774",27.88036,-82.8325,38.7],["3429","13705 PARK BLVD","SEMINOLE","FL","33776",27.84382,-82.82833,38.8],["16526","8400 US HIGHWAY 19","PORT RICHEY","FL","34668",28.27946,-82.71782,39.2],["3613","4220 MANATEE AVE W","BRADENTON","FL","34205",27.49588,-82.60321,39.3],["4380","1903 STATE ROAD 60 E","LAKE WALES","FL","33853",27.8942,-81.55658,39.6],["6217","45549 HIGHWAY 27","DAVENPORT","FL","33897",28.25534,-81.6586,39.7],["3629","12028 MAJESTIC BLVD","HUDSON","FL","34667",28.33175,-82.68656,40.0],["4282","1504 53RD AVE E","BRADENTON","FL","34203",27.44757,-82.54572,40.0],["21571","7270 UNIVERSITY PKWY","SARASOTA","FL","34240",27.38659,-82.39492,40.0],["16262","105 MARINER BLVD","SPRING HILL","FL","34609",28.434,-82.54872,40.1],["4379","4320 26TH ST W","BRADENTON","FL","34205",27.46304,-82.58767,40.5],["4400","8951 HUDSON AVE","HUDSON","FL","34667",28.35931,-82.66715,40.5],["6135","8315 MARKET ST","LAKEWOOD RANCH","FL","34202",27.39104,-82.44164,40.7],["5858","14320 SPRING HILL DR","SPRING HILL","FL","34609",28.47701,-82.48877,41.0],["2192","11180 SPRING HILL DR","SPRING HILL","FL","34609",28.46176,-82.53872,41.4],["3963","6003 14TH ST W","BRADENTON","FL","34207",27.43474,-82.5754,41.7],["5641","3425 53RD AVE W","BRADENTON","FL","34210",27.44789,-82.5961,41.7],["7106","5896 CORTEZ RD W","BRADENTON","FL","34210",27.46268,-82.62035,41.7],["7466","14217 US HIGHWAY 19","HUDSON","FL","34667",28.36134,-82.69603,41.8],["7219","8265 CHAMPIONS GATE BLVD","CHAMPIONS GATE","FL","33896",28.26181,-81.61812,42.0],["2083","3155 UNIVERSITY PKWY","SARASOTA","FL","34243",27.38905,-82.50665,42.4],["7733","7305 SPRING HILL DR","SPRING HILL","FL","34606",28.45083,-82.59768,42.7],["7916","20020 CORTEZ BLVD","BROOKSVILLE","FL","34601",28.53998,-82.40331,43.2],["12391","4096 MARINER BLVD","SPRING HILL","FL","34609",28.49059,-82.54235,43.3],["13850","3200 E BAY DR","HOLMES BEACH","FL","34217",27.49135,-82.70736,43.7],["2085","1700 N LOCKWOOD RIDGE RD","SARASOTA","FL","34234",27.353,-82.50562,44.6],["4289","4255 COMMERCIAL WAY","SPRING HILL","FL","34606",28.48861,-82.602,45.0],["6540","13053 CORTEZ BLVD","BROOKSVILLE","FL","34613",28.53377,-82.51218,45.1],["5945","8400 W IRLO BRONSON MEMORIAL HWY","KISSIMMEE","FL","34747",28.34685,-81.61729,45.4],["7074","7767 W IRLO BRONSON MEMORIAL HWY","KISSIMMEE","FL","34747",28.33983,-81.5964,46.1],["21229","1501 FUTURE WAY","KISSIMMEE","FL","34747",28.30094,-81.56693,46.1],["3830","1947 FRUITVILLE RD","SARASOTA","FL","34236",27.33888,-82.5317,46.2],["5575","5800 BEE RIDGE RD","SARASOTA","FL","34233",27.29881,-82.45496,46.9],["15023","13316 HARTZOG RD","WINTER GARDEN","FL","34787",28.38072,-81.61519,47.0],["3264","1224 S TAMIAMI TRL","SARASOTA","FL","34239",27.32263,-82.52979,47.1],["3332","3601 BEE RIDGE RD","SARASOTA","FL","34233",27.29884,-82.4975,47.8],["5946","93 US HIGHWAY 27 S","AVON PARK","FL","33825",27.59478,-81.51428,48.4],["12317","7777 STATE ROAD 50","GROVELAND","FL","34736",28.55813,-81.82355,48.5],["4979","3901 S TAMIAMI TRL","SARASOTA","FL","34231",27.29877,-82.53046,48.6],["7273","2590 E HIGHWAY 50","CLERMONT","FL","34711",28.52078,-81.75385,48.6],["12103","9819 COMMERCIAL WAY","WEEKI WACHEE","FL","34613",28.57113,-82.55815,48.7],["6528","4400 S HIGHWAY 27","CLERMONT","FL","34711",28.50475,-81.72084,48.8],["5660","5281 CLARK RD","SARASOTA","FL","34233",27.26926,-82.46342,49.0],["15995","6230 W IRLO BRONSON MEMORIAL HWY","KISSIMMEE","FL","34747",28.33261,-81.53218,49.0],["9509","395 CYPRESS PKWY","KISSIMMEE","FL","34759",28.1039,-81.41937,49.1],["11683","3769 PLEASANT HILL RD","KISSIMMEE","FL","34746",28.18405,-81.43942,49.5],["3106","5935 W IRLO BRONSON MEMORIAL HWY","KISSIMMEE","FL","34746",28.33298,-81.51889,49.7]]; // [[store#, address, city, state, zip, lat, lon, miles], ...] sorted by miles
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const title = s => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+// 50-mile ring as a 96-point polygon
+const ring = Array.from({ length: 97 }, (_, i) => {
+  const a = i / 96 * 2 * Math.PI, dLat = 50 / 69.05 * Math.cos(a);
+  return [FAIR.lon + 50 / (69.17 * Math.cos(FAIR.lat * Math.PI / 180)) * Math.sin(a), FAIR.lat + dLat];
+});
+const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+const map = new maplibregl.Map({
+  container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
+  bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+  fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true }
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+map.addControl(new maplibregl.FullscreenControl());
+const popup = s => `<b>Walgreens #${esc(s[0])}</b><br>${esc(title(s[1]))}<br>${esc(title(s[2]))}, ${esc(s[3])} ${esc(s[4])}<br><small>${s[7]} miles from the fair</small>`;
+map.on('load', () => {
+  map.addSource('ring', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } } });
+  map.addLayer({ id: 'ring-fill', type: 'fill', source: 'ring', paint: { 'fill-color': '#d7262e', 'fill-opacity': .05 } });
+  map.addLayer({ id: 'ring-line', type: 'line', source: 'ring', paint: { 'line-color': '#d7262e', 'line-width': 1.5, 'line-dasharray': [3, 3] } });
+  map.addSource('stores', { type: 'geojson', data: { type: 'FeatureCollection', features: STORES.map((s, i) => ({ type: 'Feature', id: i, properties: { i }, geometry: { type: 'Point', coordinates: [s[6], s[5]] } })) } });
+  map.addLayer({ id: 'stores', type: 'circle', source: 'stores', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 12, 8], 'circle-color': '#d7262e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
+  map.on('click', 'stores', e => { const s = STORES[e.features[0].properties.i]; new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map); });
+  map.on('mouseenter', 'stores', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'stores', () => map.getCanvas().style.cursor = '');
+});
+const pin = document.createElement('div'); pin.className = 'fairpin'; pin.textContent = '★'; pin.title = FAIR.name;
+new maplibregl.Marker({ element: pin }).setLngLat([FAIR.lon, FAIR.lat])
+  .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<b>${esc(FAIR.name)}</b><br>${esc(FAIR.address)}`)).addTo(map);
+document.getElementById('n').textContent = STORES.length;
+const list = document.getElementById('list');
+function render(q) {
+  q = q.trim().toLowerCase();
+  list.innerHTML = '';
+  STORES.forEach(s => {
+    if (q && !(s[2].toLowerCase().includes(q) || s[4].startsWith(q) || s[1].toLowerCase().includes(q))) return;
+    const li = document.createElement('li');
+    li.tabIndex = 0;
+    li.innerHTML = `${esc(title(s[1]))}<br><small>${esc(title(s[2]))}, ${esc(s[3])} · ${s[7]} mi</small>`;
+    li.onclick = li.onkeydown = e => {
+      if (e.type !== 'click' && e.key !== 'Enter') return;
+      map.flyTo({ center: [s[6], s[5]], zoom: 14 });
+      new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map);
+    };
+    list.appendChild(li);
+  });
+}
+document.getElementById('q').oninput = e => render(e.target.value);
+render('');
+</script>
+</body>
+</html>
