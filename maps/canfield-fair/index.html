@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Canfield Fair · Walgreens ticket outlets · EMC Tickets</title>
+<link rel="icon" href="https://emctickets.com/emc-site/icons/favicon-32x32.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+  :root { --red:#d7262e; --ink:#1d1d1f; --cream:#fbf7ef; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--cream); border-bottom:3px solid var(--red); }
+  header img { height:34px; }
+  header h1 { margin:0; font-size:17px; line-height:1.2; }
+  header p { margin:2px 0 0; font-size:13px; color:#555; }
+  .count { margin-left:auto; text-align:right; }
+  .count b { display:block; font-size:28px; line-height:1; color:var(--red); }
+  .count span { font-size:12px; color:#555; }
+  main { flex:1; display:flex; min-height:0; }
+  #map { flex:1; }
+  aside { width:300px; display:flex; flex-direction:column; border-left:1px solid #ddd; background:#fff; }
+  aside input { margin:10px; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font:inherit; }
+  aside ul { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
+  aside li { padding:8px 12px; border-top:1px solid #eee; cursor:pointer; font-size:13px; }
+  aside li:hover, aside li:focus { background:#fdf0f0; outline:none; }
+  aside li small { color:#666; }
+  footer { padding:6px 16px; font-size:12px; color:#555; background:var(--cream); border-top:1px solid #e5dfd2; }
+  footer a { color:var(--red); }
+  .maplibregl-popup-content { font:13px/1.4 system-ui,sans-serif; }
+  .fairpin { width:34px; height:34px; border-radius:50%; background:var(--red); border:3px solid #fff; box-shadow:0 1px 6px rgba(0,0,0,.4); color:#fff; font:700 16px/28px system-ui; text-align:center; }
+  @media (max-width:700px) { aside { display:none; } header img { height:26px; } .count b { font-size:22px; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="https://emctickets.com/emc-site/img/emc-logo-on-light.png" alt="EMC Tickets">
+  <div>
+    <h1>Canfield Fair</h1>
+    <p>Walgreens stores within 50 miles that could sell advance tickets</p>
+  </div>
+  <div class="count"><b id="n"></b><span>stores</span></div>
+</header>
+<main>
+  <div id="map" role="application" aria-label="Map of Walgreens stores near Canfield Fair"></div>
+  <aside>
+    <label for="q" style="position:absolute;left:-9999px">Search stores by town or zip</label>
+    <input id="q" type="search" placeholder="Search town or zip">
+    <ul id="list"></ul>
+  </aside>
+</main>
+<footer>Prepared by <a href="https://emctickets.com/retail-partners/" target="_blank" rel="noopener">EMC Tickets</a> · Store list current as of December 2026 · Final store participation set at program launch</footer>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+const FAIR = {"name": "Canfield Fair", "lat": 41.01391, "lon": -80.76056, "address": "7265 Columbiana-Canfield Rd, Canfield, OH 44406"};   // {name, lat, lon, address}
+const STORES = [["9903","3800 TIPPECANOE RD","YOUNGSTOWN","OH","44511",41.06264,-80.71115,4.2],["4397","7295 MARKET ST","BOARDMAN","OH","44512",41.02448,-80.66266,5.2],["6589","5501 MAHONING AVE","AUSTINTOWN","OH","44515",41.09956,-80.76393,5.9],["7861","30 W MCKINLEY WAY","POLAND","OH","44514",41.02431,-80.61561,7.6],["9377","2124 E STATE ST","SALEM","OH","44460",40.90097,-80.83131,8.6],["6675","2560 BELMONT AVE","YOUNGSTOWN","OH","44505",41.13312,-80.66553,9.6],["21360","2654 MCCARTNEY RD","YOUNGSTOWN","OH","44505",41.09037,-80.59313,10.2],["10569","2249 YOUNGSTOWN WARREN RD","NILES","OH","44446",41.18953,-80.74753,12.2],["6888","5027 YOUNGSTOWN WARREN RD","NILES","OH","44446",41.21226,-80.75784,13.7],["9669","15 S MAIN ST","HUBBARD","OH","44425",41.15618,-80.56881,14.0],["5549","804 W MARKET ST","WARREN","OH","44481",41.23407,-80.82922,15.6],["9077","3390 ELM RD NE","WARREN","OH","44483",41.26558,-80.78282,17.4],["9385","2012 S UNION AVE","ALLIANCE","OH","44601",40.90155,-81.10582,19.6],["11730","600 S MECCA ST","CORTLAND","OH","44410",41.32033,-80.73122,21.2],["9586","1210 WILMINGTON AVE","NEW CASTLE","PA","16105",41.0131,-80.35083,21.4],["9776","3229 E STATE ST","HERMITAGE","PA","16148",41.23345,-80.44972,22.2],["9942","2646 DARLINGTON RD","BEAVER FALLS","PA","15010",40.77597,-80.38218,25.7],["10784","144 E MAIN ST","RAVENNA","OH","44266",41.15756,-81.24121,26.9],["5639","320 S WATER ST","KENT","OH","44240",41.15154,-81.35828,32.5],["1337","6421 MARKET AVE N","CANTON","OH","44721",40.87461,-81.36393,32.9],["3261","1000 S MAIN ST","NORTH CANTON","OH","44720",40.86888,-81.39903,34.8],["10494","100 RHODE ISLAND AVE","ROCHESTER","PA","15074",40.73323,-80.20854,34.8],["4044","1223 CLEVELAND AVE NW","CANTON","OH","44703",40.81026,-81.37672,35.1],["3741","302 CANTON RD","AKRON","OH","44312",41.05481,-81.43939,35.5],["11865","234 S MAIN ST","ZELIENOPLE","PA","16063",40.79373,-80.13657,36.0],["4295","2086 GRAHAM RD","STOW","OH","44224",41.16666,-81.43796,36.8],["4983","4024 FULTON DR NW","CANTON","OH","44718",40.83674,-81.42459,36.8],["11810","6701 FRANK AVE NW","NORTH CANTON","OH","44720",40.87763,-81.44141,36.8],["10567","95 W GARFIELD RD","AURORA","OH","44202",41.31736,-81.34988,37.1],["21311","840 BRITTAIN RD","AKRON","OH","44305",41.08565,-81.46704,37.1],["4101","5122 TUSCARAWAS ST W","CANTON","OH","44708",40.79241,-81.44658,39.0],["11748","361 E WATERLOO RD","AKRON","OH","44319",41.02891,-81.51391,39.3],["19910","1820 FRANKLIN ST","TORONTO","OH","43964",40.4504,-80.61588,39.7],["3572","2645 STATE RD","CUYAHOGA FALLS","OH","44223",41.14535,-81.50846,40.0],["4775","9043 DARROW RD","TWINSBURG","OH","44087",41.31183,-81.44018,40.9],["7865","1950 WALES RD NE","MASSILLON","OH","44646",40.82088,-81.50315,41.0],["11812","20260 ROUTE 19","CRANBERRY TOWNSHIP","PA","16066",40.68916,-80.10244,41.1],["3278","834 W MARKET ST","AKRON","OH","44303",41.09674,-81.54407,41.2],["15467","110 LINCOLN WAY W","MASSILLON","OH","44647",40.79618,-81.52438,42.6],["3276","1925 W MARKET ST","AKRON","OH","44313",41.11316,-81.57741,43.1],["4776","900 WOOSTER RD N","BARBERTON","OH","44203",41.02949,-81.58813,43.2],["19676","1360 COVE RD","WEIRTON","WV","26062",40.40602,-80.54954,43.4],["6889","6270 SOM CENTER RD","SOLON","OH","44139",41.38917,-81.43783,43.7],["10894","280 NEW CASTLE RD","BUTLER","PA","16001",40.87268,-79.93883,44.0],["7719","663 E AURORA RD","MACEDONIA","OH","44056",41.31394,-81.51511,44.4],["10917","6906 UNIVERSITY BLVD","MOON TOWNSHIP","PA","15108",40.51739,-80.22078,44.4],["17303","4402 SUNSET BLVD","STEUBENVILLE","OH","43952",40.37291,-80.68094,44.5],["11143","3009 W MARKET ST","FAIRLAWN","OH","44333",41.1284,-81.61038,45.0],["10220","520 BROADWAY AVE","BEDFORD","OH","44146",41.39585,-81.54082,48.4],["10032","8966 BRECKSVILLE RD","BRECKSVILLE","OH","44141",41.31838,-81.62693,49.7]]; // [[store#, address, city, state, zip, lat, lon, miles], ...] sorted by miles
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const title = s => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+// 50-mile ring as a 96-point polygon
+const ring = Array.from({ length: 97 }, (_, i) => {
+  const a = i / 96 * 2 * Math.PI, dLat = 50 / 69.05 * Math.cos(a);
+  return [FAIR.lon + 50 / (69.17 * Math.cos(FAIR.lat * Math.PI / 180)) * Math.sin(a), FAIR.lat + dLat];
+});
+const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+const map = new maplibregl.Map({
+  container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
+  bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+  fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true }
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+map.addControl(new maplibregl.FullscreenControl());
+const popup = s => `<b>Walgreens #${esc(s[0])}</b><br>${esc(title(s[1]))}<br>${esc(title(s[2]))}, ${esc(s[3])} ${esc(s[4])}<br><small>${s[7]} miles from the fair</small>`;
+map.on('load', () => {
+  map.addSource('ring', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } } });
+  map.addLayer({ id: 'ring-fill', type: 'fill', source: 'ring', paint: { 'fill-color': '#d7262e', 'fill-opacity': .05 } });
+  map.addLayer({ id: 'ring-line', type: 'line', source: 'ring', paint: { 'line-color': '#d7262e', 'line-width': 1.5, 'line-dasharray': [3, 3] } });
+  map.addSource('stores', { type: 'geojson', data: { type: 'FeatureCollection', features: STORES.map((s, i) => ({ type: 'Feature', id: i, properties: { i }, geometry: { type: 'Point', coordinates: [s[6], s[5]] } })) } });
+  map.addLayer({ id: 'stores', type: 'circle', source: 'stores', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 12, 8], 'circle-color': '#d7262e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
+  map.on('click', 'stores', e => { const s = STORES[e.features[0].properties.i]; new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map); });
+  map.on('mouseenter', 'stores', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'stores', () => map.getCanvas().style.cursor = '');
+});
+const pin = document.createElement('div'); pin.className = 'fairpin'; pin.textContent = '★'; pin.title = FAIR.name;
+new maplibregl.Marker({ element: pin }).setLngLat([FAIR.lon, FAIR.lat])
+  .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<b>${esc(FAIR.name)}</b><br>${esc(FAIR.address)}`)).addTo(map);
+document.getElementById('n').textContent = STORES.length;
+const list = document.getElementById('list');
+function render(q) {
+  q = q.trim().toLowerCase();
+  list.innerHTML = '';
+  STORES.forEach(s => {
+    if (q && !(s[2].toLowerCase().includes(q) || s[4].startsWith(q) || s[1].toLowerCase().includes(q))) return;
+    const li = document.createElement('li');
+    li.tabIndex = 0;
+    li.innerHTML = `${esc(title(s[1]))}<br><small>${esc(title(s[2]))}, ${esc(s[3])} · ${s[7]} mi</small>`;
+    li.onclick = li.onkeydown = e => {
+      if (e.type !== 'click' && e.key !== 'Enter') return;
+      map.flyTo({ center: [s[6], s[5]], zoom: 14 });
+      new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map);
+    };
+    list.appendChild(li);
+  });
+}
+document.getElementById('q').oninput = e => render(e.target.value);
+render('');
+</script>
+</body>
+</html>

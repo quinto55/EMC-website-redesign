@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Michigan State Fair · Walgreens ticket outlets · EMC Tickets</title>
+<link rel="icon" href="https://emctickets.com/emc-site/icons/favicon-32x32.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+  :root { --red:#d7262e; --ink:#1d1d1f; --cream:#fbf7ef; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--cream); border-bottom:3px solid var(--red); }
+  header img { height:34px; }
+  header h1 { margin:0; font-size:17px; line-height:1.2; }
+  header p { margin:2px 0 0; font-size:13px; color:#555; }
+  .count { margin-left:auto; text-align:right; }
+  .count b { display:block; font-size:28px; line-height:1; color:var(--red); }
+  .count span { font-size:12px; color:#555; }
+  main { flex:1; display:flex; min-height:0; }
+  #map { flex:1; }
+  aside { width:300px; display:flex; flex-direction:column; border-left:1px solid #ddd; background:#fff; }
+  aside input { margin:10px; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font:inherit; }
+  aside ul { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
+  aside li { padding:8px 12px; border-top:1px solid #eee; cursor:pointer; font-size:13px; }
+  aside li:hover, aside li:focus { background:#fdf0f0; outline:none; }
+  aside li small { color:#666; }
+  footer { padding:6px 16px; font-size:12px; color:#555; background:var(--cream); border-top:1px solid #e5dfd2; }
+  footer a { color:var(--red); }
+  .maplibregl-popup-content { font:13px/1.4 system-ui,sans-serif; }
+  .fairpin { width:34px; height:34px; border-radius:50%; background:var(--red); border:3px solid #fff; box-shadow:0 1px 6px rgba(0,0,0,.4); color:#fff; font:700 16px/28px system-ui; text-align:center; }
+  @media (max-width:700px) { aside { display:none; } header img { height:26px; } .count b { font-size:22px; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="https://emctickets.com/emc-site/img/emc-logo-on-light.png" alt="EMC Tickets">
+  <div>
+    <h1>Michigan State Fair</h1>
+    <p>Walgreens stores within 50 miles that could sell advance tickets</p>
+  </div>
+  <div class="count"><b id="n"></b><span>stores</span></div>
+</header>
+<main>
+  <div id="map" role="application" aria-label="Map of Walgreens stores near Michigan State Fair"></div>
+  <aside>
+    <label for="q" style="position:absolute;left:-9999px">Search stores by town or zip</label>
+    <input id="q" type="search" placeholder="Search town or zip">
+    <ul id="list"></ul>
+  </aside>
+</main>
+<footer>Prepared by <a href="https://emctickets.com/retail-partners/" target="_blank" rel="noopener">EMC Tickets</a> · Store list current as of December 2026 · Final store participation set at program launch</footer>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+const FAIR = {"name": "Michigan State Fair", "lat": 42.48673, "lon": -83.50172, "address": "46100 Grand River Ave, Novi, MI 48374"};   // {name, lat, lon, address}
+const STORES = [["4454","24100 NOVI RD","NOVI","MI","48375",42.46593,-83.47462,2.0],["4864","7380 ORCHARD LAKE RD","WEST BLOOMFIELD","MI","48322",42.53782,-83.38453,6.9],["7094","7490 HAGGERTY RD","WEST BLOOMFIELD","MI","48322",42.53782,-83.38453,6.9],["10359","17001 NEWBURGH RD","LIVONIA","MI","48154",42.40976,-83.41347,7.0],["5290","24140 ORCHARD LAKE RD","FARMINGTON HILLS","MI","48336",42.46965,-83.35709,7.5],["10778","22318 PONTIAC TRL","SOUTH LYON","MI","48178",42.44611,-83.65028,8.1],["6359","33333 6 MILE RD","LIVONIA","MI","48152",42.41159,-83.37365,8.3],["9124","2270 UNION LAKE RD","COMMERCE TWP","MI","48382",42.6027,-83.44649,8.5],["16098","32910 MIDDLEBELT RD","FARMINGTON HILLS","MI","48334",42.52197,-83.34014,8.6],["5969","29030 NORTHWESTERN HWY","SOUTHFIELD","MI","48034",42.50098,-83.30835,9.9],["4298","29200 6 MILE RD","LIVONIA","MI","48152",42.41272,-83.33325,10.0],["4933","8850 NEWBURGH RD","LIVONIA","MI","48150",42.3536,-83.41033,10.3],["6550","44300 FORD RD","CANTON","MI","48187",42.32226,-83.47702,11.4],["21258","26000 5 MILE RD","REDFORD","MI","48239",42.39951,-83.29839,12.0],["9252","2821 E HIGHLAND RD","HIGHLAND","MI","48356",42.65396,-83.5742,12.1],["7208","23111 LAHSER RD","SOUTHFIELD","MI","48033",42.45799,-83.26017,12.5],["4297","7210 N MIDDLEBELT RD","WESTLAND","MI","48185",42.34021,-83.33151,13.3],["7854","31415 FORD RD","GARDEN CITY","MI","48135",42.32506,-83.35067,13.6],["9928","20 S TELEGRAPH RD","WATERFORD","MI","48328",42.63435,-83.32573,13.6],["4367","8706 N TELEGRAPH RD","DEARBORN HEIGHTS","MI","48127",42.35616,-83.27415,14.7],["5170","8720 W GRAND RIVER AVE","BRIGHTON","MI","48116",42.53632,-83.78412,14.8],["21364","15840 W 12 MILE RD","SOUTHFIELD","MI","48076",42.5029,-83.20569,15.1],["4244","4800 DIXIE HWY","WATERFORD","MI","48329",42.68972,-83.38521,15.2],["11456","25700 FORD RD","DEARBORN HEIGHTS","MI","48127",42.32667,-83.29085,15.4],["15391","34300 WOODWARD AVE","BIRMINGHAM","MI","48009",42.54145,-83.20811,15.4],["4631","32732 MICHIGAN AVE","WAYNE","MI","48184",42.28362,-83.36231,15.7],["4748","30852 WOODWARD AVE","ROYAL OAK","MI","48073",42.51635,-83.18447,16.3],["5171","7110 DIXIE HWY","CLARKSTON","MI","48346",42.7255,-83.42972,16.9],["5398","2170 WASHTENAW RD","YPSILANTI","MI","48197",42.24856,-83.64667,18.0],["7275","10276 BELLEVILLE RD","VAN BUREN TOWNSHIP","MI","48111",42.22722,-83.48518,18.0],["5426","1815 ROCHESTER RD","ROYAL OAK","MI","48073",42.5046,-83.14314,18.3],["5842","3255 WASHTENAW AVE","ANN ARBOR","MI","48104",42.25654,-83.69459,18.7],["15650","317 S STATE ST","ANN ARBOR","MI","48104",42.27897,-83.7407,18.8],["7206","5709 S TELEGRAPH RD","DEARBORN HEIGHTS","MI","48125",42.26997,-83.27006,19.1],["5032","13601 W WARREN AVE","DEARBORN","MI","48126",42.34393,-83.17695,19.3],["9251","3520 S BALDWIN RD","LAKE ORION","MI","48359",42.72835,-83.30777,19.4],["7888","2985 CROOKS RD","ROCHESTER HILLS","MI","48309",42.64167,-83.17068,20.0],["11197","2355 JACKSON AVE","ANN ARBOR","MI","48103",42.28046,-83.7794,20.1],["4691","26800 JOHN R RD","MADISON HEIGHTS","MI","48071",42.48962,-83.10513,20.2],["6546","9100 TELEGRAPH RD","TAYLOR","MI","48180",42.24181,-83.27006,20.6],["4412","1965 E BIG BEAVER RD","TROY","MI","48083",42.56373,-83.109,20.7],["6261","20030 ECORSE RD","TAYLOR","MI","48180",42.25645,-83.23162,21.1],["4660","2050 S ROCHESTER RD","ROCHESTER HILLS","MI","48307",42.65101,-83.13254,21.9],["1910","2321 E GRAND RIVER AVE","HOWELL","MI","48843",42.59857,-83.90622,22.0],["4932","4010 E 13 MILE RD","WARREN","MI","48092",42.52034,-83.06776,22.2],["9125","1280 WALTON BLVD","ROCHESTER HILLS","MI","48307",42.68172,-83.1523,22.3],["21332","2100 18 MILE RD","STERLING HEIGHTS","MI","48314",42.59301,-83.08827,22.3],["4498","20090 GODDARD RD","TAYLOR","MI","48180",42.22758,-83.2309,22.6],["4661","4019 METROPOLITAN PKWY","STERLING HEIGHTS","MI","48310",42.56473,-83.06965,22.7],["4749","1765 FORT ST","LINCOLN PARK","MI","48146",42.24329,-83.18126,23.5],["9085","1490 N ROCHESTER RD","ROCHESTER","MI","48307",42.69548,-83.1343,23.6],["5675","450 N PARK BLVD","LAKE ORION","MI","48362",42.78573,-83.24325,24.5],["7065","3270 W SILVER LAKE RD","FENTON","MI","48430",42.80443,-83.73669,25.0],["5322","11635 E 13 MILE RD","WARREN","MI","48093",42.52146,-83.00724,25.3],["7033","43250 VAN DYKE AVE","STERLING HEIGHTS","MI","48314",42.61092,-83.03159,25.4],["1265","3221 FORT ST","WYANDOTTE","MI","48192",42.20003,-83.17997,25.7],["4585","17071 FORT ST","RIVERVIEW","MI","48193",42.18403,-83.18919,26.3],["5971","24900 SCHOENHERR RD","WARREN","MI","48089",42.47766,-82.98666,26.3],["4797","6331 E JEFFERSON AVE","DETROIT","MI","48207",42.34394,-83.00956,27.0],["5168","23007 TELEGRAPH RD","FLAT ROCK","MI","48134",42.13495,-83.2683,27.1],["1246","13700 CANAL RD","STERLING HEIGHTS","MI","48313",42.61471,-82.99139,27.4],["7509","15267 E 14 MILE RD","FRASER","MI","48026",42.5385,-82.969,27.4],["4795","25016 GRATIOT AVE","EASTPOINTE","MI","48021",42.4798,-82.94777,28.2],["4255","31100 GROESBECK HWY","FRASER","MI","48026",42.52487,-82.94584,28.4],["11395","56805 VAN DYKE AVE","SHELBY TOWNSHIP","MI","48316",42.71196,-83.0353,28.4],["5169","1700 WEST RD","TRENTON","MI","48183",42.14139,-83.18813,28.7],["5291","13664 23 MILE RD","SHELBY TOWNSHIP","MI","48315",42.67026,-82.99383,28.8],["4453","47100 HAYES RD","MACOMB","MI","48044",42.64249,-82.97381,28.9],["5968","16741 CANAL RD","CLINTON TWP","MI","48038",42.6055,-82.95335,29.1],["6175","34899 GROESBECK HWY","CLINTON TWP","MI","48035",42.5534,-82.92446,29.8],["1610","21211 HARPER AVE","SAINT CLAIR SHORES","MI","48080",42.45155,-82.91432,30.0],["7787","25015 LITTLE MACK AVE","SAINT CLAIR SHORES","MI","48080",42.47994,-82.90725,30.3],["4501","22380 MOROSS RD","DETROIT","MI","48236",42.41719,-82.91154,30.5],["6529","29520 HARPER AVE","SAINT CLAIR SHORES","MI","48081",42.51005,-82.89827,30.8],["4308","32201 HARPER AVE","SAINT CLAIR SHORES","MI","48082",42.53141,-82.88915,31.4],["4608","1045 S GRATIOT AVE","CLINTON TWP","MI","48036",42.58345,-82.88438,32.1],["4676","5703 S SAGINAW RD","GRAND BLANC","MI","48507",42.94502,-83.65096,32.6],["11264","21790 21 MILE RD","MACOMB","MI","48044",42.64368,-82.89691,32.6],["7501","G4010 FENTON RD","FLINT","MI","48507",42.97152,-83.69284,34.9],["21274","3336 S DORT HWY","FLINT","MI","48507",42.99288,-83.65361,35.8],["4452","51008 GRATIOT AVE","CHESTERFIELD","MI","48051",42.67484,-82.83304,36.4],["10953","901 S STATE RD","DAVISON","MI","48423",43.01984,-83.51765,36.8],["12288","100 CABELAS BLVD E","DUNDEE","MI","48131",41.96025,-83.67706,37.5],["6830","502 S BALLENGER HWY","FLINT","MI","48532",43.01272,-83.7339,38.2],["7500","5020 CORUNNA RD","FLINT","MI","48532",43.00207,-83.77348,38.2],["21334","1419 N DORT HWY","FLINT","MI","48506",43.02976,-83.65529,38.3],["2023","1285 N MONROE ST","MONROE","MI","48162",41.93467,-83.39014,38.6],["12971","571 S MAIN ST","LAPEER","MI","48446",43.04339,-83.31997,39.6],["5321","484 S TELEGRAPH RD","MONROE","MI","48161",41.90718,-83.47249,40.1],["12820","1330 W CHICAGO BLVD","TECUMSEH","MI","49286",42.00647,-83.96516,40.8],["5227","51200 WASHINGTON ST","NEW BALTIMORE","MI","48047",42.68123,-82.73689,41.2],["6054","1570 E PIERSON RD","FLUSHING","MI","48433",43.06007,-83.81443,42.7],["5707","3040 E MICHIGAN AVE","JACKSON","MI","49202",42.25548,-84.36596,46.9],["7319","706 S MAIN ST","ADRIAN","MI","49221",41.90475,-84.03279,48.5],["11955","1001 E M 21","OWOSSO","MI","48867",42.99771,-84.15773,48.5],["9133","1314 N WEST AVE","JACKSON","MI","49202",42.2645,-84.42344,49.5],["11286","2131 W GRAND RIVER AVE","OKEMOS","MI","48864",42.72218,-84.42834,49.9]]; // [[store#, address, city, state, zip, lat, lon, miles], ...] sorted by miles
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const title = s => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+// 50-mile ring as a 96-point polygon
+const ring = Array.from({ length: 97 }, (_, i) => {
+  const a = i / 96 * 2 * Math.PI, dLat = 50 / 69.05 * Math.cos(a);
+  return [FAIR.lon + 50 / (69.17 * Math.cos(FAIR.lat * Math.PI / 180)) * Math.sin(a), FAIR.lat + dLat];
+});
+const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+const map = new maplibregl.Map({
+  container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
+  bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+  fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true }
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+map.addControl(new maplibregl.FullscreenControl());
+const popup = s => `<b>Walgreens #${esc(s[0])}</b><br>${esc(title(s[1]))}<br>${esc(title(s[2]))}, ${esc(s[3])} ${esc(s[4])}<br><small>${s[7]} miles from the fair</small>`;
+map.on('load', () => {
+  map.addSource('ring', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } } });
+  map.addLayer({ id: 'ring-fill', type: 'fill', source: 'ring', paint: { 'fill-color': '#d7262e', 'fill-opacity': .05 } });
+  map.addLayer({ id: 'ring-line', type: 'line', source: 'ring', paint: { 'line-color': '#d7262e', 'line-width': 1.5, 'line-dasharray': [3, 3] } });
+  map.addSource('stores', { type: 'geojson', data: { type: 'FeatureCollection', features: STORES.map((s, i) => ({ type: 'Feature', id: i, properties: { i }, geometry: { type: 'Point', coordinates: [s[6], s[5]] } })) } });
+  map.addLayer({ id: 'stores', type: 'circle', source: 'stores', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 12, 8], 'circle-color': '#d7262e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
+  map.on('click', 'stores', e => { const s = STORES[e.features[0].properties.i]; new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map); });
+  map.on('mouseenter', 'stores', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'stores', () => map.getCanvas().style.cursor = '');
+});
+const pin = document.createElement('div'); pin.className = 'fairpin'; pin.textContent = '★'; pin.title = FAIR.name;
+new maplibregl.Marker({ element: pin }).setLngLat([FAIR.lon, FAIR.lat])
+  .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<b>${esc(FAIR.name)}</b><br>${esc(FAIR.address)}`)).addTo(map);
+document.getElementById('n').textContent = STORES.length;
+const list = document.getElementById('list');
+function render(q) {
+  q = q.trim().toLowerCase();
+  list.innerHTML = '';
+  STORES.forEach(s => {
+    if (q && !(s[2].toLowerCase().includes(q) || s[4].startsWith(q) || s[1].toLowerCase().includes(q))) return;
+    const li = document.createElement('li');
+    li.tabIndex = 0;
+    li.innerHTML = `${esc(title(s[1]))}<br><small>${esc(title(s[2]))}, ${esc(s[3])} · ${s[7]} mi</small>`;
+    li.onclick = li.onkeydown = e => {
+      if (e.type !== 'click' && e.key !== 'Enter') return;
+      map.flyTo({ center: [s[6], s[5]], zoom: 14 });
+      new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map);
+    };
+    list.appendChild(li);
+  });
+}
+document.getElementById('q').oninput = e => render(e.target.value);
+render('');
+</script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>OC Fair · Walgreens ticket outlets · EMC Tickets</title>
+<link rel="icon" href="https://emctickets.com/emc-site/icons/favicon-32x32.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+  :root { --red:#d7262e; --ink:#1d1d1f; --cream:#fbf7ef; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--cream); border-bottom:3px solid var(--red); }
+  header img { height:34px; }
+  header h1 { margin:0; font-size:17px; line-height:1.2; }
+  header p { margin:2px 0 0; font-size:13px; color:#555; }
+  .count { margin-left:auto; text-align:right; }
+  .count b { display:block; font-size:28px; line-height:1; color:var(--red); }
+  .count span { font-size:12px; color:#555; }
+  main { flex:1; display:flex; min-height:0; }
+  #map { flex:1; }
+  aside { width:300px; display:flex; flex-direction:column; border-left:1px solid #ddd; background:#fff; }
+  aside input { margin:10px; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font:inherit; }
+  aside ul { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
+  aside li { padding:8px 12px; border-top:1px solid #eee; cursor:pointer; font-size:13px; }
+  aside li:hover, aside li:focus { background:#fdf0f0; outline:none; }
+  aside li small { color:#666; }
+  footer { padding:6px 16px; font-size:12px; color:#555; background:var(--cream); border-top:1px solid #e5dfd2; }
+  footer a { color:var(--red); }
+  .maplibregl-popup-content { font:13px/1.4 system-ui,sans-serif; }
+  .fairpin { width:34px; height:34px; border-radius:50%; background:var(--red); border:3px solid #fff; box-shadow:0 1px 6px rgba(0,0,0,.4); color:#fff; font:700 16px/28px system-ui; text-align:center; }
+  @media (max-width:700px) { aside { display:none; } header img { height:26px; } .count b { font-size:22px; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="https://emctickets.com/emc-site/img/emc-logo-on-light.png" alt="EMC Tickets">
+  <div>
+    <h1>OC Fair</h1>
+    <p>Walgreens stores within 50 miles that could sell advance tickets</p>
+  </div>
+  <div class="count"><b id="n"></b><span>stores</span></div>
+</header>
+<main>
+  <div id="map" role="application" aria-label="Map of Walgreens stores near OC Fair"></div>
+  <aside>
+    <label for="q" style="position:absolute;left:-9999px">Search stores by town or zip</label>
+    <input id="q" type="search" placeholder="Search town or zip">
+    <ul id="list"></ul>
+  </aside>
+</main>
+<footer>Prepared by <a href="https://emctickets.com/retail-partners/" target="_blank" rel="noopener">EMC Tickets</a> · Store list current as of December 2026 · Final store participation set at program launch</footer>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+const FAIR = {"name": "OC Fair", "lat": 33.66394, "lon": -117.9037, "address": "88 Fair Dr, Costa Mesa, CA 92626"};   // {name, lat, lon, address}
+const STORES = [["11652","1726 SUPERIOR AVE","COSTA MESA","CA","92627",33.63781,-117.9218,2.1],["9089","19001 BROOKHURST ST","HUNTINGTON BEACH","CA","92646",33.68681,-117.95423,3.3],["12573","16201 HARBOR BLVD STE B","FOUNTAIN VALLEY","CA","92708",33.72451,-117.92,4.3],["5881","19501 BEACH BLVD","HUNTINGTON BEACH","CA","92648",33.67938,-117.98884,5.0],["9534","15990 BROOKHURST ST","FOUNTAIN VALLEY","CA","92708",33.73066,-117.9545,5.5],["5771","17522 BEACH BLVD","HUNTINGTON BEACH","CA","92647",33.7081,-117.98902,5.8],["11786","5695 ALTON PKWY","IRVINE","CA","92618",33.66851,-117.78625,6.8],["6388","1301 E 17TH ST","SANTA ANA","CA","92705",33.76008,-117.85186,7.3],["4354","6012 WARNER AVE","HUNTINGTON BEACH","CA","92647",33.71531,-118.02364,7.8],["7286","13052 NEWPORT AVE","TUSTIN","CA","92780",33.74879,-117.81143,7.9],["2162","8052 WESTMINSTER BLVD","WESTMINSTER","CA","92683",33.75922,-117.989,8.2],["12140","4935 WARNER AVE","HUNTINGTON BEACH","CA","92649",33.71546,-118.043,8.8],["5972","12001 EUCLID ST","GARDEN GROVE","CA","92840",33.7886,-117.94125,8.9],["10336","1538 E CHAPMAN AVE","ORANGE","CA","92866",33.78776,-117.83728,9.4],["9977","1802 S HARBOR BLVD","ANAHEIM","CA","92802",33.80306,-117.91514,9.6],["9883","6316 IRVINE BLVD","IRVINE","CA","92620",33.6995,-117.73984,9.7],["6157","946 S BROOKHURST ST","ANAHEIM","CA","92804",33.8191,-117.95886,11.2],["6187","11950 VALLEY VIEW ST","GARDEN GROVE","CA","92845",33.78919,-118.02842,11.2],["4207","24081 EL TORO RD","LAGUNA HILLS","CA","92653",33.61283,-117.71226,11.6],["3936","24382 MUIRLANDS BLVD","LAKE FOREST","CA","92630",33.62818,-117.70389,11.8],["11241","26531 ALISO CREEK RD","ALISO VIEJO","CA","92656",33.57581,-117.72349,12.0],["6954","3446 W BALL RD","ANAHEIM","CA","92804",33.81721,-118.00931,12.2],["7679","7878 CRESCENT AVE","BUENA PARK","CA","90620",33.83931,-117.99588,13.2],["6975","27982 LA PAZ RD","LAGUNA NIGUEL","CA","92677",33.5601,-117.7081,13.3],["7629","5005 BALL RD","CYPRESS","CA","90630",33.81705,-118.04547,13.4],["6215","1826 W ORANGETHORPE AVE","FULLERTON","CA","92833",33.85914,-117.96012,13.9],["5744","128 S STATE COLLEGE BLVD","ANAHEIM","CA","92806",33.8702,-117.8895,14.3],["1750","1250 E CHAPMAN AVE","FULLERTON","CA","92831",33.87405,-117.90471,14.5],["9197","191 E YORBA LINDA BLVD","PLACENTIA","CA","92870",33.88792,-117.86379,15.6],["7832","3339 E ANAHEIM ST","LONG BEACH","CA","90804",33.78264,-118.15305,16.5],["5616","5913 CARSON ST","LAKEWOOD","CA","90713",33.83251,-118.11474,16.8],["5773","11800 ARTESIA BLVD","ARTESIA","CA","90701",33.87296,-118.08221,17.7],["12916","30592 SANTA MARGARITA PKWY STE B","RANCHO SANTA MARGARITA","CA","92688",33.64354,-117.5955,17.8],["13812","14885 TELEGRAPH RD","LA MIRADA","CA","90638",33.91818,-118.01387,18.7],["5650","2627 PACIFIC AVE","LONG BEACH","CA","90806",33.80489,-118.19378,19.3],["6903","5829 LAKEWOOD BLVD","LAKEWOOD","CA","90712",33.86062,-118.14267,19.3],["5672","2000 W WHITTIER BLVD","LA HABRA","CA","90631",33.9398,-117.96814,19.4],["7244","3570 ATLANTIC AVE","LONG BEACH","CA","90807",33.82153,-118.18494,19.5],["7403","15740 WOODRUFF AVE","BELLFLOWER","CA","90706",33.88943,-118.11728,19.8],["11243","11930 STUDEBAKER RD","NORWALK","CA","90650",33.92346,-118.09911,21.2],["6680","9031 ROSECRANS AVE","BELLFLOWER","CA","90706",33.90388,-118.14167,21.5],["5649","8201 GREENLEAF AVE","WHITTIER","CA","90602",33.96496,-118.0379,22.2],["9845","18308 COLIMA RD","ROWLAND HEIGHTS","CA","91748",33.98835,-117.90547,22.4],["9842","8030 IMPERIAL HWY","DOWNEY","CA","90242",33.92376,-118.15151,22.9],["7303","100 W ONTARIO AVE","CORONA","CA","92882",33.85632,-117.56936,23.4],["11472","3320 CHINO HILLS PKWY","CHINO HILLS","CA","91709",33.98265,-117.73235,24.1],["6249","4351 E IMPERIAL HWY","LYNWOOD","CA","90262",33.93085,-118.18453,24.5],["7263","8900 WASHINGTON BLVD","PICO RIVERA","CA","90660",33.98372,-118.09828,24.8],["5591","24930 WESTERN AVE","HARBOR CITY","CA","90710",33.79841,-118.30742,25.0],["7591","120 W PARKRIDGE AVE","CORONA","CA","92878",33.89329,-117.56385,25.1],["9560","2453 S AZUSA AVE","WEST COVINA","CA","91792",34.03203,-117.91447,25.4],["7481","22930 S WESTERN AVE","TORRANCE","CA","90501",33.81771,-118.30873,25.6],["5702","934 N HACIENDA BLVD","LA PUENTE","CA","91744",34.03582,-117.95001,25.8],["10262","9830 LONG BEACH BLVD","SOUTH GATE","CA","90280",33.94655,-118.21644,26.5],["2155","1501 W WHITTIER BLVD","MONTEBELLO","CA","90640",34.01175,-118.11672,27.0],["6251","2976 SEPULVEDA BLVD","TORRANCE","CA","90505",33.82404,-118.33926,27.4],["7175","1344 W REDONDO BEACH BLVD","GARDENA","CA","90247",33.89158,-118.29952,27.6],["2622","4142 PACIFIC COAST HWY","TORRANCE","CA","90505",33.80751,-118.35763,27.9],["6438","12490 CENTRAL AVE","CHINO","CA","91710",34.02653,-117.68945,27.9],["11785","6100 PACIFIC BLVD","HUNTINGTON PARK","CA","90255",33.98481,-118.22511,28.8],["6972","150 S GRAND AVE","COVINA","CA","91724",34.08539,-117.87236,29.2],["5798","401 N AZUSA AVE","COVINA","CA","91722",34.08836,-117.90791,29.3],["7654","14102 RAMONA BLVD","BALDWIN PARK","CA","91706",34.08493,-117.96627,29.3],["11440","2331 S ATLANTIC BLVD","MONTEREY PARK","CA","91754",34.03721,-118.14706,29.3],["13657","12574 LIMONITE AVE","EASTVALE","CA","91752",33.9753,-117.55778,29.3],["10202","2245 S EUCLID AVE","ONTARIO","CA","91762",34.0334,-117.65062,29.4],["12913","1500 E GAGE AVE","LOS ANGELES","CA","90001",33.98202,-118.24761,29.5],["6496","2321 HAWTHORNE BLVD","REDONDO BEACH","CA","90278",33.87312,-118.35271,29.6],["7575","3643 PECK RD","EL MONTE","CA","91731",34.07857,-118.04346,29.7],["13833","10992 MAGNOLIA AVE","RIVERSIDE","CA","92505",33.90448,-117.47436,29.7],["6904","535 S PACIFIC COAST HWY","REDONDO BEACH","CA","90277",33.834,-118.38514,30.1],["6147","2950 S ARCHIBALD AVE","ONTARIO","CA","91761",34.01991,-117.59324,30.4],["5797","1086 W ARROW HWY","SAN DIMAS","CA","91773",34.10653,-117.82852,30.9],["6974","3331 W CENTURY BLVD","INGLEWOOD","CA","90303",33.94553,-118.32985,31.3],["10069","11983 HAWTHORNE BLVD","HAWTHORNE","CA","90250",33.92401,-118.35279,31.4],["12529","305 N BREED ST","LOS ANGELES","CA","90033",34.04739,-118.20879,31.8],["4382","795 E FOOTHILL BLVD","POMONA","CA","91767",34.10715,-117.73692,32.1],["6640","550 S GRAND AVE","GLENDORA","CA","91741",34.12945,-117.87249,32.2],["7482","1800 W SLAUSON AVE","LOS ANGELES","CA","90047",33.98907,-118.309,32.3],["9486","18296 COLLIER AVE","LAKE ELSINORE","CA","92530",33.69144,-117.34149,32.4],["9685","2400 N SEPULVEDA BLVD","MANHATTAN BEACH","CA","90266",33.89355,-118.39593,32.4],["6125","6325 ROSEMEAD BLVD","SAN GABRIEL","CA","91775",34.114,-118.07375,32.6],["2156","2551 W MAIN ST","ALHAMBRA","CA","91801",34.09524,-118.15144,33.0],["6413","230 N LA BREA AVE","INGLEWOOD","CA","90301",33.96578,-118.3533,33.2],["11473","490 W HUNTINGTON DR","MONROVIA","CA","91016",34.14039,-117.99371,33.3],["6061","1241 W FOOTHILL BLVD","UPLAND","CA","91786",34.10709,-117.67132,33.4],["2712","8044 LIMONITE AVE","RIVERSIDE","CA","92509",33.97789,-117.45977,33.5],["9882","331 N PACIFIC COAST HWY","EL SEGUNDO","CA","90245",33.91714,-118.40155,33.5],["7016","3724 CRENSHAW BLVD","LOS ANGELES","CA","90016",34.01798,-118.33481,34.8],["13813","160 DIAMOND DR","LAKE ELSINORE","CA","92530",33.66138,-117.29924,34.8],["9136","1625 W SUNSET BLVD","LOS ANGELES","CA","90026",34.07694,-118.2576,35.0],["10764","2376 E COLORADO BLVD","PASADENA","CA","91107",34.14603,-118.10126,35.2],["7262","6600 MAGNOLIA AVE","RIVERSIDE","CA","92506",33.95345,-117.39643,35.3],["11442","310 S LAKE AVE 1ST FL","PASADENA","CA","91101",34.14047,-118.13224,35.4],["5879","3201 W 6TH ST","LOS ANGELES","CA","90020",34.06373,-118.29172,35.5],["5478","6701 CARNELIAN ST","RANCHO CUCAMONGA","CA","91701",34.13256,-117.61613,36.3],["9139","670 N LAKE AVE","PASADENA","CA","91101",34.15758,-118.13239,36.5],["7786","8917 TRAUTWEIN RD","RIVERSIDE","CA","92508",33.88933,-117.32443,36.7],["6854","2222 COLORADO BLVD","LOS ANGELES","CA","90041",34.13913,-118.21454,37.4],["6516","5467 WILSHIRE BLVD","LOS ANGELES","CA","90036",34.06241,-118.34753,37.5],["5652","6400 HAVEN AVE","RANCHO CUCAMONGA","CA","91737",34.13876,-117.57591,37.8],["7036","5451 W SUNSET BLVD","LOS ANGELES","CA","90027",34.09816,-118.30817,37.9],["10768","11121 SIERRA AVE","FONTANA","CA","92337",34.05169,-117.43545,37.9],["7990","1745 UNIVERSITY AVE","RIVERSIDE","CA","92507",33.97574,-117.34947,38.4],["6445","8770 W PICO BLVD","LOS ANGELES","CA","90035",34.05462,-118.38324,38.5],["7070","4009 LINCOLN BLVD","MARINA DEL REY","CA","90292",33.99022,-118.44769,38.5],["12057","1050 N HIGHLAND AVE","LOS ANGELES","CA","90038",34.08983,-118.33853,38.6],["16540","6801 HOLLYWOOD BLVD SUITE 132","LOS ANGELES","CA","90028",34.1016,-118.33876,39.2],["15469","105 E GLENOAKS BLVD","GLENDALE","CA","91207",34.15878,-118.25376,39.6],["5372","16108 FOOTHILL BLVD","FONTANA","CA","92335",34.10663,-117.45155,40.1],["6127","30251 MURRIETA RD","MENIFEE","CA","92584",33.68382,-117.20607,40.1],["6931","10407 SANTA MONICA BLVD","LOS ANGELES","CA","90025",34.05745,-118.42445,40.4],["12419","11795 W OLYMPIC BLVD","LOS ANGELES","CA","90064",34.0333,-118.44973,40.4],["12720","1911 LINCOLN BLVD","SANTA MONICA","CA","90405",34.01106,-118.47215,40.5],["9884","40663 CALIFORNIA OAKS RD","MURRIETA","CA","92562",33.57238,-117.20363,40.8],["6126","27975 BRADLEY RD","MENIFEE","CA","92586",33.72007,-117.18964,41.2],["5526","1932 WILSHIRE BLVD","SANTA MONICA","CA","90403",34.03132,-118.48314,41.8],["9588","16145 SIERRA LAKES PKWY","FONTANA","CA","92336",34.13899,-117.45257,41.8],["6250","1028 S SAN FERNANDO BLVD","BURBANK","CA","91502",34.1739,-118.29907,41.9],["9616","16020 PERRIS BLVD","MORENO VALLEY","CA","92551",33.88811,-117.22614,41.9],["9105","1280 W FOOTHILL BLVD","RIALTO","CA","92376",34.1068,-117.39613,42.2],["10948","33060 ANTELOPE RD","MURRIETA","CA","92563",33.63504,-117.17057,42.2],["11918","11000 VENTURA BLVD","STUDIO CITY","CA","91604",34.1404,-118.37029,42.4],["12841","22456 BARTON RD","GRAND TERRACE","CA","92313",34.03397,-117.31511,42.4],["1995","40420 MURRIETA HOT SPRINGS RD","MURRIETA","CA","92563",33.55638,-117.17664,42.5],["5555","550 S RIVERSIDE AVE","RIALTO","CA","92376",34.09129,-117.37043,42.5],["5527","25011 ALESSANDRO BLVD","MORENO VALLEY","CA","92553",33.91725,-117.22587,42.7],["11081","1285 S MISSION RD","FALLBROOK","CA","92028",33.36973,-117.25126,42.7],["4474","2501 W MAGNOLIA BLVD","BURBANK","CA","91505",34.17198,-118.33484,42.9],["5220","12275 PERRIS BLVD","MORENO VALLEY","CA","92557",33.94206,-117.22644,43.4],["1606","3001 FOOTHILL BLVD","LA CRESCENTA","CA","91214",34.22692,-118.24427,43.5],["7410","29910 MURRIETA HOT SPRINGS RD STE A","MURRIETA","CA","92563",33.58002,-117.14736,43.9],["11989","918 E FOOTHILL BLVD","RIALTO","CA","92376",34.10685,-117.35413,43.9],["5506","118 E BASE LINE RD","RIALTO","CA","92376",34.12144,-117.36997,44.0],["9433","3752 MISSION AVE","OCEANSIDE","CA","92058",33.22367,-117.33365,44.8],["6700","5224 COLDWATER CANYON AVE","VAN NUYS","CA","91401",34.16533,-118.41371,45.3],["9183","1301 W BASE LINE ST","SAN BERNARDINO","CA","92411",34.12128,-117.31391,46.3],["7826","13231 VICTORY BLVD","VAN NUYS","CA","91401",34.18673,-118.4215,46.8],["5525","7155 VAN NUYS BLVD","VAN NUYS","CA","91405",34.20037,-118.44883,48.5],["5456","1510 N SANTA FE AVE","VISTA","CA","92083",33.22229,-117.2457,48.7],["5528","4041 N SIERRA WAY","SAN BERNARDINO","CA","92407",34.16532,-117.28496,49.6],["6685","1634 E HIGHLAND AVE","SAN BERNARDINO","CA","92404",34.13592,-117.25184,49.6]]; // [[store#, address, city, state, zip, lat, lon, miles], ...] sorted by miles
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const title = s => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+// 50-mile ring as a 96-point polygon
+const ring = Array.from({ length: 97 }, (_, i) => {
+  const a = i / 96 * 2 * Math.PI, dLat = 50 / 69.05 * Math.cos(a);
+  return [FAIR.lon + 50 / (69.17 * Math.cos(FAIR.lat * Math.PI / 180)) * Math.sin(a), FAIR.lat + dLat];
+});
+const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+const map = new maplibregl.Map({
+  container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
+  bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+  fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true }
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+map.addControl(new maplibregl.FullscreenControl());
+const popup = s => `<b>Walgreens #${esc(s[0])}</b><br>${esc(title(s[1]))}<br>${esc(title(s[2]))}, ${esc(s[3])} ${esc(s[4])}<br><small>${s[7]} miles from the fair</small>`;
+map.on('load', () => {
+  map.addSource('ring', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } } });
+  map.addLayer({ id: 'ring-fill', type: 'fill', source: 'ring', paint: { 'fill-color': '#d7262e', 'fill-opacity': .05 } });
+  map.addLayer({ id: 'ring-line', type: 'line', source: 'ring', paint: { 'line-color': '#d7262e', 'line-width': 1.5, 'line-dasharray': [3, 3] } });
+  map.addSource('stores', { type: 'geojson', data: { type: 'FeatureCollection', features: STORES.map((s, i) => ({ type: 'Feature', id: i, properties: { i }, geometry: { type: 'Point', coordinates: [s[6], s[5]] } })) } });
+  map.addLayer({ id: 'stores', type: 'circle', source: 'stores', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 12, 8], 'circle-color': '#d7262e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
+  map.on('click', 'stores', e => { const s = STORES[e.features[0].properties.i]; new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map); });
+  map.on('mouseenter', 'stores', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'stores', () => map.getCanvas().style.cursor = '');
+});
+const pin = document.createElement('div'); pin.className = 'fairpin'; pin.textContent = '★'; pin.title = FAIR.name;
+new maplibregl.Marker({ element: pin }).setLngLat([FAIR.lon, FAIR.lat])
+  .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<b>${esc(FAIR.name)}</b><br>${esc(FAIR.address)}`)).addTo(map);
+document.getElementById('n').textContent = STORES.length;
+const list = document.getElementById('list');
+function render(q) {
+  q = q.trim().toLowerCase();
+  list.innerHTML = '';
+  STORES.forEach(s => {
+    if (q && !(s[2].toLowerCase().includes(q) || s[4].startsWith(q) || s[1].toLowerCase().includes(q))) return;
+    const li = document.createElement('li');
+    li.tabIndex = 0;
+    li.innerHTML = `${esc(title(s[1]))}<br><small>${esc(title(s[2]))}, ${esc(s[3])} · ${s[7]} mi</small>`;
+    li.onclick = li.onkeydown = e => {
+      if (e.type !== 'click' && e.key !== 'Enter') return;
+      map.flyTo({ center: [s[6], s[5]], zoom: 14 });
+      new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map);
+    };
+    list.appendChild(li);
+  });
+}
+document.getElementById('q').oninput = e => render(e.target.value);
+render('');
+</script>
+</body>
+</html>
