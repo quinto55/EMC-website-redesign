@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Lake County Fair · Walgreens ticket outlets · EMC Tickets</title>
+<link rel="icon" href="https://emctickets.com/emc-site/icons/favicon-32x32.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+  :root { --red:#d7262e; --ink:#1d1d1f; --cream:#fbf7ef; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--cream); border-bottom:3px solid var(--red); }
+  header img { height:34px; }
+  header h1 { margin:0; font-size:17px; line-height:1.2; }
+  header p { margin:2px 0 0; font-size:13px; color:#555; }
+  .count { margin-left:auto; text-align:right; }
+  .count b { display:block; font-size:28px; line-height:1; color:var(--red); }
+  .count span { font-size:12px; color:#555; }
+  main { flex:1; display:flex; min-height:0; }
+  #map { flex:1; }
+  aside { width:300px; display:flex; flex-direction:column; border-left:1px solid #ddd; background:#fff; }
+  aside input { margin:10px; padding:8px 10px; border:1px solid #ccc; border-radius:6px; font:inherit; }
+  aside ul { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
+  aside li { padding:8px 12px; border-top:1px solid #eee; cursor:pointer; font-size:13px; }
+  aside li:hover, aside li:focus { background:#fdf0f0; outline:none; }
+  aside li small { color:#666; }
+  footer { padding:6px 16px; font-size:12px; color:#555; background:var(--cream); border-top:1px solid #e5dfd2; }
+  footer a { color:var(--red); }
+  .maplibregl-popup-content { font:13px/1.4 system-ui,sans-serif; }
+  .fairpin { width:34px; height:34px; border-radius:50%; background:var(--red); border:3px solid #fff; box-shadow:0 1px 6px rgba(0,0,0,.4); color:#fff; font:700 16px/28px system-ui; text-align:center; }
+  @media (max-width:700px) { aside { display:none; } header img { height:26px; } .count b { font-size:22px; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="https://emctickets.com/emc-site/img/emc-logo-on-light.png" alt="EMC Tickets">
+  <div>
+    <h1>Lake County Fair</h1>
+    <p>Walgreens stores within 50 miles that could sell advance tickets</p>
+  </div>
+  <div class="count"><b id="n"></b><span>stores</span></div>
+</header>
+<main>
+  <div id="map" role="application" aria-label="Map of Walgreens stores near Lake County Fair"></div>
+  <aside>
+    <label for="q" style="position:absolute;left:-9999px">Search stores by town or zip</label>
+    <input id="q" type="search" placeholder="Search town or zip">
+    <ul id="list"></ul>
+  </aside>
+</main>
+<footer>Prepared by <a href="https://emctickets.com/retail-partners/" target="_blank" rel="noopener">EMC Tickets</a> · Store list current as of December 2026 · Final store participation set at program launch</footer>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+const FAIR = {"name": "Lake County Fair", "lat": 28.87835, "lon": -81.69845, "address": "2101 County Road 452, Eustis, FL 32726"};   // {name, lat, lon, address}
+const STORES = [["5809","2005 N HIGHWAY 19","EUSTIS","FL","32726",28.85414,-81.67994,2.0],["5779","101 W ARDICE AVE","EUSTIS","FL","32726",28.82928,-81.68552,3.5],["12105","680 E BURLEIGH BLVD","TAVARES","FL","32778",28.82015,-81.72182,4.3],["2928","18910 US HIGHWAY 441","MOUNT DORA","FL","32757",28.82389,-81.6435,5.0],["4648","11101 US HIGHWAY 441","TAVARES","FL","32778",28.81901,-81.77344,6.1],["6940","901 S 14TH ST","LEESBURG","FL","34748",28.80299,-81.88774,12.6],["6723","890 N US HIGHWAY 27/441","LADY LAKE","FL","32159",28.89651,-81.90991,12.9],["6163","2010 CITRUS BLVD","LEESBURG","FL","34748",28.773,-81.88262,13.3],["6887","27440 US HIGHWAY 27","LEESBURG","FL","34748",28.74367,-81.87517,14.2],["11329","400 COLONY BLVD","THE VILLAGES","FL","32162",28.8662,-81.95726,15.7],["5246","1490 ROCK SPRINGS RD","APOPKA","FL","32712",28.7057,-81.50926,16.5],["5432","1581 BELLA CRUZ DR","THE VILLAGES","FL","32159",28.95336,-81.96001,16.6],["16466","620 KRISTINE WAY","THE VILLAGES","FL","32163",28.8239,-81.96501,16.6],["3166","125 E MAIN ST","APOPKA","FL","32703",28.67321,-81.50893,18.2],["10373","2235 PARR DR","LADY LAKE","FL","32162",28.92614,-82.00931,19.1],["15495","2615 BURNSED BLVD","THE VILLAGES","FL","32163",28.86447,-82.01904,19.4],["7468","8591 SE 165TH MULBERRY LN","THE VILLAGES","FL","32162",28.98125,-82.01025,20.2],["11484","200 SOUTHERN BREEZE DR","MINNEOLA","FL","34715",28.5903,-81.75186,20.2],["7819","7085 COUNTY ROAD 46A","LAKE MARY","FL","32746",28.78627,-81.36016,21.4],["5245","1201 S INTERNATIONAL PKWY","LAKE MARY","FL","32746",28.78208,-81.35781,21.7],["16404","885 W STATE ROAD 436","ALTAMONTE SPRINGS","FL","32714",28.66546,-81.41837,22.5],["7165","5601 N HIAWASSEE RD","ORLANDO","FL","32818",28.61108,-81.47612,22.9],["9016","200 W STATE ROAD 436","ALTAMONTE SPRINGS","FL","32714",28.66249,-81.41161,22.9],["12041","4024 W LAKE MARY BLVD","LAKE MARY","FL","32746",28.75607,-81.34767,22.9],["12884","2353 OCOEE APOPKA RD","OCOEE","FL","34761",28.57858,-81.53412,23.0],["16051","699 E HIGHWAY 50","CLERMONT","FL","34711",28.54827,-81.74606,23.0],["6218","1600 US HIGHWAY 27","CLERMONT","FL","34714",28.54378,-81.74211,23.3],["12317","7777 STATE ROAD 50","GROVELAND","FL","34736",28.55813,-81.82355,23.4],["3989","13720 W COLONIAL DR","WINTER GARDEN","FL","34787",28.55097,-81.58885,23.6],["10497","15 N CHARLES RICHARD BEALL BLVD","DEBARY","FL","32713",28.89057,-81.30658,23.7],["4961","1669 E SILVER STAR RD","OCOEE","FL","34761",28.57354,-81.51689,23.8],["4426","4920 SE ABSHIER BLVD","BELLEVIEW","FL","34420",29.05311,-82.03873,23.9],["3745","5185 NORTH LN","ORLANDO","FL","32808",28.5964,-81.45119,24.6],["4262","897 SAXON BLVD","ORANGE CITY","FL","32763",28.91128,-81.29212,24.7],["7149","115 E STATE ROAD 434","LONGWOOD","FL","32750",28.69785,-81.34581,24.7],["3576","2550 N HIAWASSEE RD","ORLANDO","FL","32818",28.57699,-81.47613,24.8],["7273","2590 E HIGHWAY 50","CLERMONT","FL","34711",28.52078,-81.75385,24.9],["7686","2814 W KENNEDY BLVD","ORLANDO","FL","32810",28.61837,-81.41239,25.0],["6922","113 MAITLAND AVE","ALTAMONTE SPRINGS","FL","32701",28.66225,-81.36584,25.1],["7385","15507 STONEYBROOK WEST PKWY","WINTER GARDEN","FL","34787",28.51796,-81.62019,25.3],["11105","8802 W COLONIAL DR","OCOEE","FL","34761",28.55179,-81.50937,25.3],["6528","4400 S HIGHWAY 27","CLERMONT","FL","34711",28.50475,-81.72084,25.8],["11991","89 MIDWAY RD","OCALA","FL","34472",29.11469,-82.03128,25.9],["6970","3803 S ORLANDO DR","SANFORD","FL","32773",28.7563,-81.28725,26.3],["7298","7815 S US HIGHWAY 17/92","FERN PARK","FL","32730",28.65219,-81.34832,26.3],["13678","300 E NEW YORK AVE","DELAND","FL","32724",29.02803,-81.29921,26.3],["3107","2501 S FRENCH AVE","SANFORD","FL","32773",28.7866,-81.27295,26.5],["3161","401 W STATE ROAD 434","WINTER SPRINGS","FL","32708",28.69827,-81.3096,26.6],["7109","3600 WINTER GARDEN VINELAND RD","WINTER GARDEN","FL","34787",28.50554,-81.58711,26.6],["7241","1700 N NORMANDY BLVD","DELTONA","FL","32725",28.91028,-81.25965,26.6],["5399","955 S WINTER PARK DR","CASSELBERRY","FL","32707",28.68647,-81.31661,26.7],["4699","100 E INTERNATIONAL SPEEDWAY BLVD","DELAND","FL","32724",29.05463,-81.3035,26.8],["4959","330 S ORLANDO AVE","MAITLAND","FL","32751",28.62543,-81.36336,26.8],["7800","3299 N WOODLAND BLVD","DELAND","FL","32720",29.08755,-81.32421,26.8],["3554","6651 OLD WINTER GARDEN RD","ORLANDO","FL","32835",28.53891,-81.47352,27.1],["21339","9215 MILEY DR","WINTER GARDEN","FL","34787",28.48517,-81.61942,27.6],["13920","3301 EDGEWATER DR","ORLANDO","FL","32804",28.58117,-81.38953,27.8],["6505","920 S KIRKMAN RD","ORLANDO","FL","32811",28.52925,-81.45948,28.1],["10951","550 S ORLANDO AVE","WINTER PARK","FL","32789",28.59374,-81.36501,28.2],["7314","2000 HOWELL BRANCH RD","WINTER PARK","FL","32792",28.62504,-81.32395,28.7],["15436","9200 CONROY WINDERMERE RD","WINDERMERE","FL","34786",28.49352,-81.51174,28.9],["11921","7301 STATE ROAD 535","WINDERMERE","FL","34786",28.48285,-81.53866,29.0],["3131","1920 ALOMA AVE","WINTER PARK","FL","32792",28.60034,-81.3277,29.6],["5178","5205 RED BUG LAKE RD","WINTER SPRINGS","FL","32708",28.64746,-81.27738,30.1],["15332","4720 S KIRKMAN RD","ORLANDO","FL","32811",28.49331,-81.45914,30.3],["7589","3500 SE MARICAMP RD","OCALA","FL","34471",29.15855,-82.08841,30.5],["3650","2420 E COLONIAL DR","ORLANDO","FL","32803",28.55301,-81.35179,30.8],["3398","5501 S KIRKMAN RD","ORLANDO","FL","32819",28.48283,-81.45863,31.0],["5495","7403 ALOMA AVE","WINTER PARK","FL","32792",28.60921,-81.28845,31.0],["11684","2251 N SEMORAN BLVD","ORLANDO","FL","32807",28.57495,-81.31066,31.5],["11486","260 MARION OAKS BLVD","OCALA","FL","34473",29.03439,-82.19153,31.7],["4906","5280 S JOHN YOUNG PKWY","ORLANDO","FL","32839",28.48736,-81.41747,31.9],["2839","6201 INTERNATIONAL DR","ORLANDO","FL","32819",28.46234,-81.4626,32.1],["5658","408 E MICHIGAN ST","ORLANDO","FL","32806",28.51291,-81.37198,32.1],["3389","3529 E SILVER SPRINGS BLVD","OCALA","FL","34470",29.19656,-82.08868,32.2],["10062","500 HOWLAND BLVD","DELTONA","FL","32738",28.87777,-81.16548,32.2],["3461","7650 W SAND LAKE RD","ORLANDO","FL","32819",28.44989,-81.48718,32.3],["15500","8021 INTERNATIONAL DR","ORLANDO","FL","32819",28.44965,-81.4708,32.7],["16514","4300 CURRY FORD RD","ORLANDO","FL","32806",28.52419,-81.3323,33.0],["16514","4300 CURRY FORD RD","ORLANDO","FL","32806",28.52419,-81.3323,33.0],["4251","85 E MITCHELL HAMMOCK RD","OVIEDO","FL","32765",28.65582,-81.20721,33.5],["7363","8959 INTERNATIONAL DR","ORLANDO","FL","32819",28.43574,-81.47229,33.5],["10556","5903 S ORANGE BLOSSOM TRL","ORLANDO","FL","32809",28.47247,-81.39659,33.5],["3391","807 E SILVER SPRINGS BLVD","OCALA","FL","34470",29.18715,-82.12973,33.7],["5240","3950 N DEAN RD","ORLANDO","FL","32817",28.59651,-81.24473,33.7],["12424","9650 UNIVERSAL BLVD STE 133","ORLANDO","FL","32819",28.43404,-81.46584,33.8],["12340","9858 INTERNATIONAL DR","ORLANDO","FL","32819",28.42541,-81.46246,34.4],["4526","8000 LAKE UNDERHILL RD","ORLANDO","FL","32822",28.53911,-81.2767,34.7],["16546","474 SW 17TH ST","OCALA","FL","34471",29.18269,-82.15452,34.7],["15023","13316 HARTZOG RD","WINTER GARDEN","FL","34787",28.38072,-81.61519,34.8],["6997","785 LOCKWOOD BLVD","OVIEDO","FL","32765",28.65987,-81.17768,35.0],["2224","4747 SW COLLEGE RD","OCALA","FL","34474",29.13489,-82.20089,35.2],["21144","2300 S GOLDENROD RD","ORLANDO","FL","32822",28.5156,-81.28987,35.2],["21144","2300 S GOLDENROD RD","ORLANDO","FL","32822",28.5156,-81.28987,35.2],["3862","4774 S SEMORAN BLVD","ORLANDO","FL","32822",28.49435,-81.3104,35.5],["7207","6015 SW HIGHWAY 200","OCALA","FL","34476",29.11717,-82.21877,35.5],["4164","12100 S APOPKA VINELAND RD","ORLANDO","FL","32836",28.38902,-81.50642,35.8],["15017","11018 INTERNATIONAL DR","ORLANDO","FL","32821",28.40527,-81.45618,35.8],["7090","3000 N ALAFAYA TRL","ORLANDO","FL","32826",28.58323,-81.20789,36.0],["10671","1260 NW 35TH ST","OCALA","FL","34475",29.22308,-82.14865,36.1],["13585","7921 SW HIGHWAY 200","OCALA","FL","34476",29.08614,-82.25034,36.3],["6627","12650 INTERNATIONAL DR S","ORLANDO","FL","32821",28.38604,-81.4826,36.4],["7460","10801 S JOHN YOUNG PKWY","ORLANDO","FL","32837",28.41024,-81.42415,36.4],["9484","7015 NARCOOSSEE RD","ORLANDO","FL","32822",28.4899,-81.29015,36.5],["6391","5702 LEE VISTA BLVD","ORLANDO","FL","32822",28.46888,-81.30987,36.8],["3460","13502 STATE ROAD 535","ORLANDO","FL","32821",28.37035,-81.50343,37.0],["5945","8400 W IRLO BRONSON MEMORIAL HWY","KISSIMMEE","FL","34747",28.34685,-81.61729,37.1],["4554","12279 LAKE UNDERHILL RD","ORLANDO","FL","32825",28.54681,-81.20486,37.7],["4646","11600 S ORANGE BLOSSOM TRL","ORLANDO","FL","32837",28.39824,-81.40477,37.7],["7074","7767 W IRLO BRONSON MEMORIAL HWY","KISSIMMEE","FL","34747",28.33983,-81.5964,37.7],["6030","13700 E COLONIAL DR","ORLANDO","FL","32826",28.56523,-81.18228,38.0],["5691","104 S APOPKA AVE","INVERNESS","FL","34452",28.83514,-82.33025,38.3],["15995","6230 W IRLO BRONSON MEMORIAL HWY","KISSIMMEE","FL","34747",28.33261,-81.53218,39.0],["5339","13880 TOWNE PLACE BLVD","ORLANDO","FL","32837",28.3668,-81.42425,39.1],["3106","5935 W IRLO BRONSON MEMORIAL HWY","KISSIMMEE","FL","34746",28.33298,-81.51889,39.2],["9074","1000 N AVALON PARK BLVD","ORLANDO","FL","32828",28.54828,-81.16324,39.6],["10372","5180 W IRLO BRONSON MEMORIAL HWY","KISSIMMEE","FL","34746",28.33273,-81.49014,39.8],["4168","1880 W OSCEOLA PKWY","KISSIMMEE","FL","34741",28.342,-81.42376,40.6],["21229","1501 FUTURE WAY","KISSIMMEE","FL","34747",28.30094,-81.56693,40.7],["7694","16900 E COLONIAL DR","ORLANDO","FL","32820",28.56068,-81.13,40.8],["11221","13989 LANDSTAR BLVD","ORLANDO","FL","32824",28.36187,-81.36485,41.0],["7726","2050 E OSCEOLA PKWY","KISSIMMEE","FL","34743",28.34471,-81.36144,42.2],["7938","10425 NARCOOSSEE RD","ORLANDO","FL","32832",28.41561,-81.24275,42.3],["6486","1111 W VINE ST","KISSIMMEE","FL","34741",28.3063,-81.42693,42.8],["7219","8265 CHAMPIONS GATE BLVD","CHAMPIONS GATE","FL","33896",28.26181,-81.61812,42.9],["1724","4899 NW BLITCHTON RD","OCALA","FL","34482",29.24439,-82.27503,43.0],["3814","2001 W GRANADA BLVD","ORMOND BEACH","FL","32174",29.25354,-81.1291,43.1],["6217","45549 HIGHWAY 27","DAVENPORT","FL","33897",28.25534,-81.6586,43.1],["1004","1625 TAYLOR RD","PORT ORANGE","FL","32128",29.10424,-81.03267,43.2],["3894","1650 DUNLAWTON AVE","PORT ORANGE","FL","32127",29.11593,-81.02376,44.0],["4261","1420 BEVILLE RD","DAYTONA BEACH","FL","32114",29.17102,-81.03908,44.7],["3893","2620 S NOVA RD","DAYTONA BEACH","FL","32119",29.15388,-81.01961,45.2],["12552","3805 S NOVA RD","PORT ORANGE","FL","32129",29.12808,-81.00531,45.3],["5980","795 W NORVELL BRYANT HWY","HERNANDO","FL","34442",28.90012,-82.44876,45.4],["6568","2274 FORTUNE RD","KISSIMMEE","FL","34744",28.29584,-81.34862,45.5],["7493","3001 SIMPSON RD","KISSIMMEE","FL","34744",28.29584,-81.34862,45.5],["21440","14400 NARCOOSSEE RD","ORLANDO","FL","32827",28.35645,-81.24081,45.5],["4442","3298 S JOHN YOUNG PKWY","KISSIMMEE","FL","34746",28.26048,-81.43613,45.6],["4441","1600 N NOVA RD","HOLLY HILL","FL","32117",29.23902,-81.05801,46.0],["3544","790 W GRANADA BLVD","ORMOND BEACH","FL","32174",29.27864,-81.08219,46.4],["9847","4020 N LECANTO HWY","BEVERLY HILLS","FL","34465",28.9224,-82.46565,46.5],["4960","1800 STATE ROAD 44","NEW SMYRNA BEACH","FL","32168",29.01461,-80.94173,46.7],["4423","100 S RIDGEWOOD AVE","DAYTONA BEACH","FL","32114",29.21072,-81.02292,46.8],["4811","12807 US HIGHWAY 301","DADE CITY","FL","33525",28.34771,-82.18763,47.2],["6798","1829 RIDGEWOOD AVE","HOLLY HILL","FL","32117",29.26135,-81.0498,47.3],["5578","11283 N WILLIAMS ST","DUNNELLON","FL","34432",29.05986,-82.45459,47.4],["4798","3004 S ATLANTIC AVE","DAYTONA BEACH","FL","32118",29.16872,-80.97867,47.9],["11104","40079 HIGHWAY 27","DAVENPORT","FL","33837",28.18093,-81.63967,48.3],["5584","2679 N ATLANTIC AVE","DAYTONA BEACH","FL","32118",29.26425,-81.02672,48.5],["7916","20020 CORTEZ BLVD","BROOKSVILLE","FL","34601",28.53998,-82.40331,48.7],["774","205 E GRANADA BLVD","ORMOND BEACH","FL","32176",29.29144,-81.04139,48.9],["7163","4501 13TH ST","SAINT CLOUD","FL","34769",28.25472,-81.31876,48.9],["3931","3010 S RIDGEWOOD AVE","EDGEWATER","FL","32141",28.94763,-80.88395,49.5],["2909","800 A1A","NEW SMYRNA BEACH","FL","32169",29.02825,-80.89203,49.8]]; // [[store#, address, city, state, zip, lat, lon, miles], ...] sorted by miles
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const title = s => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+// 50-mile ring as a 96-point polygon
+const ring = Array.from({ length: 97 }, (_, i) => {
+  const a = i / 96 * 2 * Math.PI, dLat = 50 / 69.05 * Math.cos(a);
+  return [FAIR.lon + 50 / (69.17 * Math.cos(FAIR.lat * Math.PI / 180)) * Math.sin(a), FAIR.lat + dLat];
+});
+const lons = ring.map(p => p[0]), lats = ring.map(p => p[1]);
+const map = new maplibregl.Map({
+  container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
+  bounds: [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+  fitBoundsOptions: { padding: 20 }, attributionControl: { compact: true }
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+map.addControl(new maplibregl.FullscreenControl());
+const popup = s => `<b>Walgreens #${esc(s[0])}</b><br>${esc(title(s[1]))}<br>${esc(title(s[2]))}, ${esc(s[3])} ${esc(s[4])}<br><small>${s[7]} miles from the fair</small>`;
+map.on('load', () => {
+  map.addSource('ring', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } } });
+  map.addLayer({ id: 'ring-fill', type: 'fill', source: 'ring', paint: { 'fill-color': '#d7262e', 'fill-opacity': .05 } });
+  map.addLayer({ id: 'ring-line', type: 'line', source: 'ring', paint: { 'line-color': '#d7262e', 'line-width': 1.5, 'line-dasharray': [3, 3] } });
+  map.addSource('stores', { type: 'geojson', data: { type: 'FeatureCollection', features: STORES.map((s, i) => ({ type: 'Feature', id: i, properties: { i }, geometry: { type: 'Point', coordinates: [s[6], s[5]] } })) } });
+  map.addLayer({ id: 'stores', type: 'circle', source: 'stores', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 12, 8], 'circle-color': '#d7262e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
+  map.on('click', 'stores', e => { const s = STORES[e.features[0].properties.i]; new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map); });
+  map.on('mouseenter', 'stores', () => map.getCanvas().style.cursor = 'pointer');
+  map.on('mouseleave', 'stores', () => map.getCanvas().style.cursor = '');
+});
+const pin = document.createElement('div'); pin.className = 'fairpin'; pin.textContent = '★'; pin.title = FAIR.name;
+new maplibregl.Marker({ element: pin }).setLngLat([FAIR.lon, FAIR.lat])
+  .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<b>${esc(FAIR.name)}</b><br>${esc(FAIR.address)}`)).addTo(map);
+document.getElementById('n').textContent = STORES.length;
+const list = document.getElementById('list');
+function render(q) {
+  q = q.trim().toLowerCase();
+  list.innerHTML = '';
+  STORES.forEach(s => {
+    if (q && !(s[2].toLowerCase().includes(q) || s[4].startsWith(q) || s[1].toLowerCase().includes(q))) return;
+    const li = document.createElement('li');
+    li.tabIndex = 0;
+    li.innerHTML = `${esc(title(s[1]))}<br><small>${esc(title(s[2]))}, ${esc(s[3])} · ${s[7]} mi</small>`;
+    li.onclick = li.onkeydown = e => {
+      if (e.type !== 'click' && e.key !== 'Enter') return;
+      map.flyTo({ center: [s[6], s[5]], zoom: 14 });
+      new maplibregl.Popup().setLngLat([s[6], s[5]]).setHTML(popup(s)).addTo(map);
+    };
+    list.appendChild(li);
+  });
+}
+document.getElementById('q').oninput = e => render(e.target.value);
+render('');
+</script>
+</body>
+</html>
